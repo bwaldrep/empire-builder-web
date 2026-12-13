@@ -99,5 +99,15 @@ Examples (data-driven in `src/content/events.ts`):
 Each event lasts until the drawing player's next turn begins.
 
 ## 11. Winning
-At the end of your turn, if you have **ƒ250M or more** and your connected network links
-**7 of the 8 Capitals**, you win immediately.
+At the end of your turn, if you have at least the game's **cash target** and your connected
+network links **7 of the 8 Capitals**, you win immediately.
+
+- **Game length** (chosen at New Game): Short **ƒ250M**, Standard **ƒ350M** (default),
+  Long **ƒ450M**. The target is stored with the game; games saved before this option
+  existed use `rules.winCash` (ƒ250M).
+
+## 12. Learning mode: quiz bonus
+At the very start of your turn (before any other action) you may answer one geography
+question; a correct answer earns a small bonus (`rules.quizBonusOptions`, default ƒ1M or ƒ2M),
+at most once per turn. It does not count as your turn's action, so you may still discard your
+hand afterwards. The AI never uses it.

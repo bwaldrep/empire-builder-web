@@ -80,6 +80,7 @@ export class GameStore {
   aiLog: string[] = [];
 
   private listeners = new Set<() => void>();
+  private actionListeners = new Set<(action: Action, prev: GameState, next: GameState) => void>();
   private aiKey: string | null = null;
   private skip = false;
   private disposed = false;
@@ -99,6 +100,12 @@ export class GameStore {
     return () => this.listeners.delete(fn);
   }
 
+  /** Called after every successfully applied action (human or AI), before re-render. */
+  onAction(fn: (action: Action, prev: GameState, next: GameState) => void): () => void {
+    this.actionListeners.add(fn);
+    return () => this.actionListeners.delete(fn);
+  }
+
   private emit() {
     for (const l of this.listeners) l();
   }
@@ -111,6 +118,7 @@ export class GameStore {
   dispose(): void {
     this.disposed = true;
     this.listeners.clear();
+    this.actionListeners.clear();
   }
 
   dispatch(action: Action, opts: { quiet?: boolean; stepMs?: number } = {}): ActionResult {
@@ -124,7 +132,15 @@ export class GameStore {
       if (!opts.quiet) toast(res.error, 'error');
       return res;
     }
+    const prev = this.state;
     this.state = res.state;
+    for (const l of this.actionListeners) {
+      try {
+        l(action, prev, res.state);
+      } catch (err) {
+        console.warn('action listener failed', err);
+      }
+    }
     const stepMs = opts.stepMs ?? stepMsFor(getSettings().animationSpeed);
     if (action.type === 'move') {
       this.anim =

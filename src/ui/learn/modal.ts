@@ -13,6 +13,9 @@ export interface Modal {
   readonly closed: boolean;
 }
 
+/** Open modals, bottom first. Only the top one is visible; closing it reveals the next. */
+const stack: HTMLElement[] = [];
+
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
 export function openModal(opts: { label: string; className?: string; onClose?: () => void; dismissable?: boolean }): Modal {
@@ -25,12 +28,20 @@ export function openModal(opts: { label: string; className?: string; onClose?: (
     closed = true;
     document.removeEventListener('keydown', onKey, true);
     el.remove();
+    const i = stack.indexOf(el);
+    if (i >= 0) stack.splice(i, 1);
+    const top = stack[stack.length - 1];
+    if (top) {
+      top.hidden = false;
+      top.querySelector<HTMLElement>('.learn-sheet')?.focus({ preventScroll: true });
+    }
     opts.onClose?.();
     if (restore && restore.isConnected) restore.focus({ preventScroll: true });
   };
   const onKey = (e: KeyboardEvent) => {
+    if (stack[stack.length - 1] !== el) return; // only the top modal handles keys
     if (e.key === 'Escape' && opts.dismissable !== false) {
-      e.stopPropagation();
+      e.stopImmediatePropagation();
       close();
     } else if (e.key === 'Tab') {
       const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((x) => x.offsetParent !== null);
@@ -54,6 +65,8 @@ export function openModal(opts: { label: string; className?: string; onClose?: (
     if (e.target === el && opts.dismissable !== false) close();
   });
   document.addEventListener('keydown', onKey, true);
+  for (const other of stack) other.hidden = true;
+  stack.push(el);
   document.body.appendChild(el);
   const modal: Modal = {
     el,

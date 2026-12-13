@@ -5,6 +5,8 @@ import type { Action, GameContent, GameState } from '../engine/index.ts';
 import { tinyContent } from '../engine/__fixtures__/tiny.ts';
 import { meridia } from '../content/index.ts';
 import { chooseTurn } from './bot.ts';
+import { giveTrack, playGame as playFixture } from '../engine/__fixtures__/helpers.ts';
+import { id } from '../engine/__fixtures__/tiny.ts';
 import { handleRequest } from './worker.ts';
 
 const colors = ['#c33', '#33c', '#3a3', '#c90'];
@@ -80,6 +82,56 @@ describe('AI bot', () => {
   it('a 4-player Meridia game reaches a winner', () => {
     const r = playGame(meridia, 4, 3, 200);
     assert.equal(r.state.phase, 'gameOver', `no winner after ${r.rounds} rounds`);
+  });
+
+  it("rides an opponent's single-owner ferry for the fee instead of buying in", () => {
+    const s = playFixture(undefined, 1, 0);
+    s.players[0].kind = 'ai';
+    s.players[0].cash = 10;
+    s.players[0].hand = [6]; // Skerry wants coal (19)
+    s.players[0].loads = ['coal'];
+    giveTrack(s, 0, [id(3, 1), id(4, 1), id(5, 1), id(6, 1)]);
+    s.players[0].position = id(6, 1);
+    s.players[1].ferries = ['sound'];
+    giveTrack(s, 1, [id(8, 1), id(9, 1)]);
+    const actions = chooseTurn(tinyContent, s, 0);
+    assert.ok(!actions.some((a) => a.type === 'buildFerry'), JSON.stringify(actions));
+    const move = actions.find((a) => a.type === 'move');
+    assert.ok(move && move.type === 'move');
+    assert.deepEqual(move.path.slice(-2), [id(6, 1), id(8, 1)]);
+    let t = s;
+    for (const a of actions) {
+      const r = applyAction(tinyContent, t, a);
+      assert.ok(r.ok, r.ok ? '' : r.error);
+      t = r.state;
+    }
+    assert.equal(t.players[1].cash, s.players[1].cash + tinyContent.rules.sharedTrackFee);
+  });
+
+  it('never claims a quiz bonus', () => {
+    let s = createGame(tinyContent, { seed: 4, players: aiPlayers(2) });
+    for (let t = 0; t < 20 && s.phase !== 'gameOver'; t++) {
+      const actions = chooseTurn(tinyContent, s, s.turn.player);
+      assert.ok(!actions.some((a) => a.type === 'quizBonus'));
+      for (const a of actions) s = (applyAction(tinyContent, s, a) as { ok: true; state: GameState }).state;
+    }
+  });
+
+  it('uses the game cash target for its endgame', () => {
+    const r = playGame(meridia, 2, 1, 200);
+    const s = createGame(meridia, { seed: 1, players: aiPlayers(2), winCash: 150 });
+    let short = s;
+    let turns = 0;
+    while (short.phase !== 'gameOver' && turns++ < 600) {
+      for (const a of chooseTurn(meridia, short, short.turn.player)) {
+        const x = applyAction(meridia, short, a);
+        assert.ok(x.ok);
+        short = x.state;
+      }
+    }
+    assert.equal(short.phase, 'gameOver');
+    assert.ok(short.players[short.winner!].cash >= 150);
+    assert.ok(short.turn.number < r.state.turn.number, 'a lower target should end the game sooner');
   });
 
   it('worker handler resolves content and reports errors', () => {

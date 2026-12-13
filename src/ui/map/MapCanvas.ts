@@ -13,6 +13,17 @@ const HIT_PX = 24;
 const TAP_SLOP = 9;
 const DOUBLE_TAP_MS = 300;
 const MAX_SPACING_PX = 64;
+const LONG_PRESS_MS = 520;
+/** Fit padding (CSS px): extra room at the top so northern city labels clear the top bar. */
+const FIT_PAD = { top: 26, right: 44, bottom: 22, left: 12 };
+
+/** World-space point of a tap (for hit-testing things other than mileposts). */
+export interface WorldPoint {
+  wx: number;
+  wy: number;
+  /** World units per CSS pixel at tap time (for radius scaling). */
+  perPx: number;
+}
 
 interface Pt {
   x: number;
@@ -21,7 +32,9 @@ interface Pt {
 
 export class MapCanvas {
   readonly el: HTMLDivElement;
-  onTap: (milepost: MilepostId | null) => void = () => undefined;
+  onTap: (milepost: MilepostId | null, at: WorldPoint) => void = () => undefined;
+  /** Long-press (single finger, no drag). Suppresses the tap that would follow. */
+  onLongPress: ((at: WorldPoint) => void) | null = null;
 
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -35,6 +48,10 @@ export class MapCanvas {
   private minScale = 0.1;
   private maxScale = MAX_SPACING_PX / S;
   private fitted = false;
+  /** Keep re-fitting the whole map on resize until the user moves the camera. */
+  private autoFit = true;
+  private pressTimer = 0;
+  private longPressed = false;
   private raf = 0;
   private anim: { from: Camera; to: Camera; t0: number; ms: number } | null = null;
   private inertia: { vx: number; vy: number; t: number } | null = null;
@@ -68,6 +85,7 @@ export class MapCanvas {
   }
 
   destroy(): void {
+    clearTimeout(this.pressTimer);
     this.ro.disconnect();
     cancelAnimationFrame(this.raf);
     const c = this.canvas;
@@ -85,6 +103,7 @@ export class MapCanvas {
 
   /** Pan (and zoom in if far out) to centre a milepost. */
   focus(id: MilepostId): void {
+    this.autoFit = false;
     const m = this.model;
     const scale = Math.max(this.cam.scale, Math.min(this.maxScale, 22 / S));
     this.animateTo({ scale, tx: this.cssW / 2 - m.xs[id] * scale, ty: this.cssH / 2.4 - m.ys[id] * scale }, 320);
@@ -95,14 +114,33 @@ export class MapCanvas {
     return { x: this.model.xs[id] * this.cam.scale + this.cam.tx, y: this.model.ys[id] * this.cam.scale + this.cam.ty };
   }
 
-  fit(): void {
-    const pad = 12;
+  /** True if a milepost is within `px` of the view centre (used by "locate" to toggle to fit). */
+  isCentredOn(id: MilepostId, px = 24): boolean {
+    const p = this.screenOf(id);
+    return Math.hypot(p.x - this.cssW / 2, p.y - this.cssH / 2.4) <= px;
+  }
+
+  /** Whole map in view (inside the padded visible area). `animate` eases the camera there. */
+  fit(animate = false): void {
     const m = this.model;
-    const s = Math.min((this.cssW - pad * 2) / m.width, (this.cssH - pad * 2) / m.height);
+    const w = this.cssW - FIT_PAD.left - FIT_PAD.right;
+    const hgt = this.cssH - FIT_PAD.top - FIT_PAD.bottom;
+    const s = Math.min(w / m.width, hgt / m.height);
     this.minScale = Math.min(s * 0.9, this.maxScale);
-    this.cam.scale = Math.max(this.minScale, s);
-    this.cam.tx = (this.cssW - m.width * this.cam.scale) / 2;
-    this.cam.ty = (this.cssH - m.height * this.cam.scale) / 2;
+    const scale = Math.max(this.minScale, s);
+    const to = {
+      scale,
+      tx: FIT_PAD.left + (w - m.width * scale) / 2,
+      ty: FIT_PAD.top + (hgt - m.height * scale) / 2,
+    };
+    this.autoFit = true;
+    if (animate) {
+      this.animateTo(to, 320);
+      this.autoFit = true;
+      return;
+    }
+    this.anim = null;
+    this.cam = to;
     this.redraw();
   }
 
@@ -177,7 +215,7 @@ export class MapCanvas {
     this.canvas.style.width = `${this.cssW}px`;
     this.canvas.style.height = `${this.cssH}px`;
     if (this.cssW <= 0 || this.cssH <= 0) return;
-    if (!this.fitted) {
+    if (!this.fitted || (this.autoFit && !this.anim)) {
       this.fitted = true;
       this.fit();
       return;
@@ -210,13 +248,24 @@ export class MapCanvas {
     this.pointers.set(e.pointerId, p);
     this.anim = null;
     this.inertia = null;
+    clearTimeout(this.pressTimer);
     if (this.pointers.size === 1) {
       this.down = { ...p, t: performance.now() };
       this.dragged = false;
       this.multi = false;
+      this.longPressed = false;
       this.lastMove = { ...p, t: performance.now(), vx: 0, vy: 0 };
+      if (this.onLongPress) {
+        this.pressTimer = window.setTimeout(() => {
+          if (this.dragged || this.multi || this.pointers.size !== 1) return;
+          this.longPressed = true;
+          this.lastTap = null;
+          this.onLongPress?.(this.worldOf(p));
+        }, LONG_PRESS_MS);
+      }
     } else if (this.pointers.size === 2) {
       this.multi = true;
+      this.autoFit = false;
       this.startPinch();
     }
   };
@@ -228,7 +277,11 @@ export class MapCanvas {
     this.pointers.set(e.pointerId, p);
     const cam = this.cam;
     if (this.pointers.size === 1) {
-      if (this.down && Math.hypot(p.x - this.down.x, p.y - this.down.y) > TAP_SLOP) this.dragged = true;
+      if (this.down && Math.hypot(p.x - this.down.x, p.y - this.down.y) > TAP_SLOP) {
+        if (!this.dragged) clearTimeout(this.pressTimer);
+        this.dragged = true;
+        this.autoFit = false;
+      }
       if (!this.dragged) return;
       cam.tx += p.x - prev.x;
       cam.ty += p.y - prev.y;
@@ -261,6 +314,12 @@ export class MapCanvas {
   private onUp = (e: PointerEvent) => {
     const p = this.pointers.get(e.pointerId) ?? this.local(e);
     this.pointers.delete(e.pointerId);
+    clearTimeout(this.pressTimer);
+    if (this.longPressed && this.pointers.size === 0) {
+      this.longPressed = false;
+      this.pinch = null;
+      return;
+    }
     if (this.pointers.size === 1) {
       // pinch -> pan with the remaining finger; never a tap
       this.pinch = null;
@@ -281,6 +340,7 @@ export class MapCanvas {
       const lt = this.lastTap;
       if (lt && now - lt.t < DOUBLE_TAP_MS && Math.hypot(p.x - lt.x, p.y - lt.y) < 30) {
         this.lastTap = null;
+        this.autoFit = false;
         const target = Math.min(this.maxScale, cam.scale * 2);
         const wx = (p.x - cam.tx) / cam.scale;
         const wy = (p.y - cam.ty) / cam.scale;
@@ -290,7 +350,7 @@ export class MapCanvas {
       this.lastTap = { ...p, t: now };
       const wx = (p.x - cam.tx) / cam.scale;
       const wy = (p.y - cam.ty) / cam.scale;
-      this.onTap(nearestMilepost(this.model, wx, wy, HIT_PX / cam.scale));
+      this.onTap(nearestMilepost(this.model, wx, wy, HIT_PX / cam.scale), { wx, wy, perPx: 1 / cam.scale });
     } else if (this.dragged && this.lastMove && now - this.lastMove.t < 80) {
       const v = Math.hypot(this.lastMove.vx, this.lastMove.vy);
       if (v > 0.15) {
@@ -300,8 +360,14 @@ export class MapCanvas {
     }
   };
 
+  private worldOf(p: Pt): WorldPoint {
+    const cam = this.cam;
+    return { wx: (p.x - cam.tx) / cam.scale, wy: (p.y - cam.ty) / cam.scale, perPx: 1 / cam.scale };
+  }
+
   private onWheel = (e: WheelEvent) => {
     e.preventDefault();
+    this.autoFit = false;
     const p = this.local(e);
     const cam = this.cam;
     const factor = Math.pow(1.0018, -e.deltaY * (e.deltaMode === 1 ? 30 : 1));

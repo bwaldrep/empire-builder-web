@@ -146,7 +146,7 @@ class TurnRunner {
     this.ctx = makeCtx(this.content, this.ws, this.me);
     const plans = rankPlans(this.ctx);
     const best = plans[0];
-    const reserve = 10;
+    const reserve = TUNE.openingReserve;
     if (best) this.buildRoute(planRoute(this.ctx, best), reserve);
     if (this.budget(reserve) > 0) {
       this.refresh(true);
@@ -350,7 +350,12 @@ class TurnRunner {
     if (up && this.act({ type: 'upgrade', player: this.me, to: up })) return;
 
     const linksFirst = needCaps && p.cash >= winCash * 0.8;
-    const reserve = plan && plan.opp > 0 ? rules.sharedTrackFee : 0;
+    // Keep enough for the fees the plan will pay riding others' track (going
+    // broke with a hand that needs fees is a dead end: only discards remain).
+    const reserve =
+      plan && plan.opp > 0
+        ? Math.max(rules.sharedTrackFee, Math.min(TUNE.feeReserveCap, rules.sharedTrackFee * Math.ceil(plan.opp / this.ctx!.speed)))
+        : 0;
     if (linksFirst) {
       this.linkCapitals(5, 6);
       const linked = connectedCapitals(this.content, this.ws, this.me).length >= rules.winCapitals;

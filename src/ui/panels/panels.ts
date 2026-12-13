@@ -23,6 +23,8 @@ export function contractsPanel(o: {
   selected: DemandRef | null;
   onSelect: (d: DemandRef | null) => void;
   onFocusCity: (cityId: string) => void;
+  /** Open an atlas card (packs with an atlas only). */
+  onLearn?: (atlasId: string) => void;
 }): HTMLElement {
   const { content, state, viewer, deliverable, selected } = o;
   if (viewer == null) return h('p', { class: 'hint pad' }, 'Contracts are hidden while the AI plays.');
@@ -72,6 +74,13 @@ export function contractsPanel(o: {
                   h('span', { class: 'muted' }, `(${state.supply[d.goodId] ?? 0} left in supply)`),
                 ),
                 h('button', { class: 'link', onclick: () => o.onFocusCity(d.cityId) }, `Show ${city?.name ?? 'city'} on map`),
+                o.onLearn &&
+                  h(
+                    'div',
+                    { class: 'learn-row' },
+                    h('button', { class: 'info-chip', onclick: () => o.onLearn!(`good:${d.goodId}`) }, h('span', { class: 'info-i', 'aria-hidden': 'true' }, 'i'), ` About ${good?.name ?? d.goodId}`),
+                    h('button', { class: 'info-chip', onclick: () => o.onLearn!(`city:${d.cityId}`) }, h('span', { class: 'info-i', 'aria-hidden': 'true' }, 'i'), ` About ${city?.name ?? d.cityId}`),
+                  ),
               ),
           );
         }),
@@ -251,13 +260,18 @@ export function cityStrip(o: {
   pickupable: string[];
   onPickup: (goodId: string) => void;
   onDeliver: (d: DemandRef) => void;
+  /** Open an atlas card (packs with an atlas only). */
+  onLearn?: (atlasId: string) => void;
 }): HTMLElement {
   const { content, state, city } = o;
   const goods = goodsOf(content);
+  const learn = o.onLearn;
   return h(
     'div',
     { class: 'city-strip' },
-    h('span', { class: 'city-name' }, city.name),
+    learn
+      ? h('button', { class: 'city-name city-name-btn', 'aria-label': `About ${city.name}`, onclick: () => learn(`city:${city.id}`) }, city.name, h('span', { class: 'info-i', 'aria-hidden': 'true' }, 'i'))
+      : h('span', { class: 'city-name' }, city.name),
     h(
       'div',
       { class: 'city-actions' },
@@ -267,14 +281,21 @@ export function cityStrip(o: {
         const g = goods.get(dem.goodId);
         return h('button', { class: 'btn btn-small btn-go', onclick: () => o.onDeliver(d) }, `Deliver ${g?.icon ?? ''} ${g?.name ?? dem.goodId} +${money(dem.payout)}`);
       }),
-      city.supplies.map((g) =>
-        h(
+      city.supplies.map((g) => {
+        const pick = h(
           'button',
           { class: 'btn btn-small', disabled: !o.pickupable.includes(g), onclick: () => o.onPickup(g) },
           `${goods.get(g)?.icon ?? ''} ${goods.get(g)?.name ?? g} `,
           h('span', { class: 'muted' }, `(${state.supply[g] ?? 0})`),
-        ),
-      ),
+        );
+        if (!learn) return pick;
+        return h(
+          'span',
+          { class: 'split-btn' },
+          pick,
+          h('button', { class: 'btn btn-small btn-info', 'aria-label': `About ${goods.get(g)?.name ?? g}`, onclick: () => learn(`good:${g}`) }, h('span', { class: 'info-i', 'aria-hidden': 'true' }, 'i')),
+        );
+      }),
       city.supplies.length === 0 && o.deliverable.length === 0 && h('span', { class: 'muted' }, 'No goods here'),
     ),
   );

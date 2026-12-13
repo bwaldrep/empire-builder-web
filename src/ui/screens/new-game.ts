@@ -4,13 +4,16 @@ import { pageHead } from '../components/common.ts';
 import { h, mount } from '../dom.ts';
 import type { Nav } from '../nav.ts';
 import { PALETTE, SHAPE_GLYPH } from '../palette.ts';
-import { getSettings } from '../settings.ts';
+import { GAME_LENGTHS, getLastWinCash, getSettings, setLastWinCash } from '../settings.ts';
 
 export const DEFAULT_SETUP: SeatSetup[] = [
   { name: 'You', color: PALETTE[0].color, kind: 'human' },
   { name: 'Ada', color: PALETTE[1].color, kind: 'ai' },
   { name: 'Bram', color: PALETTE[2].color, kind: 'ai' },
 ];
+
+/** Nav.startGame plus the game-length option (app.ts forwards it to createGame as `winCash`). */
+type StartGameWithOptions = (players: SeatSetup[], seed?: number, contentId?: string, opts?: { winCash?: number }) => void;
 
 const AI_NAMES = ['Ada', 'Bram', 'Cleo', 'Dov', 'Esme', 'Finn', 'Gus'];
 
@@ -30,6 +33,38 @@ export function newGameScreen(root: HTMLElement, nav: Nav): () => void {
   let seed = '';
   const lastMap = getSettings().lastContentId;
   let mapId = lastMap && getContent(lastMap) ? lastMap : defaultContentId;
+  let winCash = getLastWinCash();
+
+  const lengthSeg = h('div', { class: 'seg seg-wide game-length', role: 'radiogroup', 'aria-label': 'Game length' });
+  const winHint = h('p', { class: 'hint' });
+  const renderLength = () => {
+    mount(
+      lengthSeg,
+      GAME_LENGTHS.map((g) =>
+        h(
+          'button',
+          {
+            class: g.winCash === winCash ? 'on' : '',
+            role: 'radio',
+            'aria-checked': g.winCash === winCash ? 'true' : 'false',
+            onclick: () => {
+              winCash = g.winCash;
+              renderLength();
+            },
+          },
+          `${g.label} ƒ${g.winCash}M`,
+        ),
+      ),
+    );
+    const content = getContent(mapId);
+    const capitals = content ? content.map.cities.filter((c) => c.kind === 'capital').length : 0;
+    mount(
+      winHint,
+      content
+        ? `To win: ƒ${winCash}M in cash and ${content.rules.winCapitals} of ${capitals} capitals linked by your track.`
+        : `To win: ƒ${winCash}M in cash.`,
+    );
+  };
 
   const mapList = h('div', { class: 'map-list', role: 'radiogroup', 'aria-label': 'Map' });
   const renderMaps = () =>
@@ -45,6 +80,7 @@ export function newGameScreen(root: HTMLElement, nav: Nav): () => void {
             onclick: () => {
               mapId = p.id;
               renderMaps();
+              renderLength();
             },
           },
           h('span', { class: 'map-name' }, p.name, p.id === defaultContentId ? h('span', { class: 'map-tag' }, 'Default') : null),
@@ -180,14 +216,17 @@ export function newGameScreen(root: HTMLElement, nav: Nav): () => void {
   startBtn.addEventListener('click', () => {
     if (problems().length) return;
     const parsed = Number.parseInt(seed, 10);
-    nav.startGame(
+    setLastWinCash(winCash);
+    (nav.startGame as StartGameWithOptions)(
       seats.map((x) => ({ ...x, name: x.name.trim() })),
       Number.isFinite(parsed) ? parsed >>> 0 : undefined,
       mapId,
+      { winCash },
     );
   });
 
   render();
+  renderLength();
   mount(
     root,
     h(
@@ -199,6 +238,9 @@ export function newGameScreen(root: HTMLElement, nav: Nav): () => void {
         { class: 'page-body' },
         h('h2', { class: 'section-label' }, 'Map'),
         mapList,
+        h('h2', { class: 'section-label' }, 'Game length'),
+        lengthSeg,
+        winHint,
         h('h2', { class: 'section-label' }, 'Players'),
         countSeg,
         list,

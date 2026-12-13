@@ -28,6 +28,7 @@ src/
   engine/    pure, deterministic rules. No DOM, no React, no Date.now/Math.random.
     types.ts       the contract (read this first)
     rng.ts         mulberry32 seeded RNG operating on state.rng
+    clone.ts       fast GameState copy used by the reducer (log capped at LOG_LIMIT=200 entries)
     map.ts         lattice geometry, neighbours, edge keys, terrain lookup, coastal set
     build.ts       build cost + legality, ferries, capital-exit + city-limit rules
     move.ts        movement, fees, ferries, reachable(), findPath()

@@ -1,4 +1,5 @@
 import { startApp } from './ui/app.ts';
+import { initLearnSettings } from './ui/learn/learn-settings.ts';
 import { initSettings } from './ui/settings.ts';
 
 // iOS: block page-level pinch / double-tap zoom; the map handles its own gestures.
@@ -6,7 +7,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 
 async function boot() {
-  await initSettings();
+  await Promise.all([initSettings(), initLearnSettings()]);
   startApp(document.getElementById('app')!);
 }
 

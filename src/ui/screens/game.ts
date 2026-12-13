@@ -14,6 +14,13 @@ import { contractById, money, safe } from '../engine-helpers.ts';
 import type { MapScene } from '../map/draw.ts';
 import { mapModel } from '../map/geometry.ts';
 import { MapCanvas } from '../map/MapCanvas.ts';
+import type { WorldPoint } from '../map/MapCanvas.ts';
+import { atlasAt, entryMilepost } from '../learn/atlas-data.ts';
+import { LearnController } from '../learn/controller.ts';
+import { getLearn, quizDue } from '../learn/learn-settings.ts';
+import { askTurnQuestion } from '../learn/quiz.ts';
+import { S } from '../map/geometry.ts';
+import { atlasView } from './atlas.ts';
 import type { Nav } from '../nav.ts';
 import { actionsPanel, cityStrip, contractsPanel, logPanel, trainPanel } from '../panels/panels.ts';
 import type { DemandRef, Mode } from '../panels/panels.ts';
@@ -57,6 +64,8 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
     selDemand: null as DemandRef | null,
     menu: false,
     rules: false,
+    atlas: false,
+    quizKey: '',
     overDismissed: false,
     turnKey: '',
     // Hot-seat privacy: the cover shows only when control passes between two *different* humans.
@@ -224,7 +233,35 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
     ui.pending = { kind: 'move', path, ok: false, label: 'no', note: why.ok ? 'Cannot move there' : why.error };
     schedule();
   };
-  map.onTap = onTap;
+  // ------------------------------------------------------------------ learning
+  let alive = true;
+  const showOnMap = (id: string) => {
+    const m = entryMilepost(content, id);
+    if (m == null) return;
+    map.focus(m);
+    ui.sheetOpen = false;
+    schedule();
+  };
+  const learn = new LearnController(content, { onShowOnMap: showOnMap });
+  const unsubLearn = store.onAction((a, prev, next) => learn.onAction(a, prev, next));
+  const learnAt = (at: WorldPoint) => {
+    const id = atlasAt(content, at.wx, at.wy, Math.max(S * 1.2, 24 * at.perPx));
+    if (id) learn.open(id);
+  };
+  const onLearn = learn.enabled ? (id: string) => learn.open(id) : undefined;
+
+  // Tap-to-learn: any tap while you cannot act (AI turn, game over), a tap on
+  // your own train's city in move mode, or a long-press anywhere.
+  map.onTap = (id, at) => {
+    d = derive();
+    if (learn.enabled && !d.canAct) return learnAt(at);
+    if (learn.enabled && d.effMode === 'move' && !ui.pending && id != null && id === d.me.position) {
+      const city = model.cityAt.get(id);
+      if (city) return learn.open(`city:${city.id}`);
+    }
+    onTap(id);
+  };
+  map.onLongPress = learn.enabled ? learnAt : null;
 
   const focusCity = (cityId: string) => {
     const c = model.cityById.get(cityId);
@@ -233,9 +270,11 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
     ui.sheetOpen = false;
     schedule();
   };
+  /** Centre on the train; when already centred (or not placed yet), show the whole map. */
   const locate = () => {
     const p = store.state.players[d.viewer ?? d.cur].position;
-    if (p != null) map.focus(p);
+    if (p == null || map.isCentredOn(p)) map.fit(true);
+    else map.focus(p);
   };
   const endTurn = () => {
     store.dispatch({ type: 'endTurn', player: store.state.turn.player });
@@ -243,12 +282,34 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
 
   // ------------------------------------------------------------------- layout
   const topbar = h('header', { class: 'topbar' });
-  const fab = h('button', { class: 'fab', 'aria-label': 'Centre on train', onclick: locate }, '⌖');
+  const fab = h('button', { class: 'fab', 'aria-label': 'Centre on train, tap again for the whole map', onclick: locate }, '⌖');
   const mapArea = h('div', { class: 'map-area' }, map.el, fab);
   const barEl = h('div', { class: 'bar-slot' });
   const tabsEl = h('div', { class: 'sheet-tabs', role: 'tablist' });
   const bodyEl = h('div', { class: 'sheet-body' });
-  const sheet = h('section', { class: 'sheet open' }, barEl, tabsEl, bodyEl);
+  // Drag handle: tap toggles, swipe down collapses to the tab bar, swipe up expands.
+  const handle = h('button', { class: 'sheet-handle', 'aria-label': 'Collapse or expand the panel' }, h('span', { class: 'sheet-grip' }));
+  let handleY: number | null = null;
+  handle.addEventListener('pointerdown', (e) => {
+    handleY = e.clientY;
+    handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener('pointerup', (e) => {
+    if (handleY == null) return;
+    const dy = e.clientY - handleY;
+    handleY = null;
+    ui.sheetOpen = dy > 24 ? false : dy < -24 ? true : !ui.sheetOpen;
+    schedule();
+  });
+  handle.addEventListener('pointercancel', () => (handleY = null));
+  handle.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      ui.sheetOpen = !ui.sheetOpen;
+      schedule();
+    }
+  });
+  const sheet = h('section', { class: 'sheet open' }, handle, barEl, tabsEl, bodyEl);
   const overlayEl = h('div', { class: 'overlay-slot' });
   const screen = h('main', { class: 'screen game' }, topbar, mapArea, sheet, overlayEl);
   mount(root, screen);
@@ -285,6 +346,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
         pickupable: d.pickupable,
         onPickup: (g) => store.dispatch({ type: 'pickup', player: cur, goodId: g }),
         onDeliver: (x) => store.dispatch({ type: 'deliver', player: cur, cardId: x.cardId, demandIndex: x.demandIndex }),
+        onLearn,
       });
     }
     if (canAct && effMode === 'build') {
@@ -330,6 +392,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
             schedule();
           },
           onFocusCity: focusCity,
+          onLearn,
         });
       case 'train':
         return trainPanel({
@@ -358,7 +421,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
   };
 
   const renderOverlays = () => {
-    const key = `${ui.menu}|${ui.rules}|${d.over && !ui.overDismissed}|${d.needHandOff ? d.cur : -1}`;
+    const key = `${ui.menu}|${ui.rules}|${ui.atlas}|${d.over && !ui.overDismissed}|${d.needHandOff ? d.cur : -1}`;
     if (key === lastOverlayKey) return;
     lastOverlayKey = key;
     const parts: Child[] = [];
@@ -369,6 +432,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
         { class: 'menu', role: 'menu' },
         h('button', { class: 'btn btn-big', onclick: close }, 'Resume'),
         h('button', { class: 'btn btn-big', onclick: () => ((ui.menu = false), (ui.rules = true), schedule()) }, 'Rules'),
+        learn.enabled && h('button', { class: 'btn btn-big', onclick: () => ((ui.menu = false), (ui.atlas = true), schedule()) }, 'Atlas & quiz'),
         h('button', { class: 'btn btn-big', onclick: () => exportGame(saveId).catch((e: Error) => toast(e.message, 'error')) }, 'Export save file'),
         h('button', { class: 'btn btn-big', onclick: nav.home }, 'Save & exit'),
         h('p', { class: 'hint' }, 'Your game saves automatically after every action.'),
@@ -383,6 +447,25 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
           { class: 'overlay overlay-page' },
           h('header', { class: 'page-head' }, h('button', { class: 'btn btn-ghost', onclick: () => ((ui.rules = false), schedule()) }, '‹ Back to game'), h('h1', null, 'Rules')),
           h('div', { class: 'page-body' }, rulesBody()),
+        ),
+      );
+    }
+    if (ui.atlas) {
+      parts.push(
+        h(
+          'div',
+          { class: 'overlay overlay-page' },
+          h('header', { class: 'page-head' }, h('button', { class: 'btn btn-ghost', onclick: () => ((ui.atlas = false), schedule()) }, '‹ Back to game'), h('h1', null, 'Atlas')),
+          h(
+            'div',
+            { class: 'page-body' },
+            atlasView(content, {
+              onShowOnMap: (id) => {
+                ui.atlas = false;
+                showOnMap(id);
+              },
+            }),
+          ),
         ),
       );
     }
@@ -416,6 +499,20 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       d = derive();
     }
 
+    // optional quick quiz question at the start of a human turn (once the turn is revealed)
+    if (learn.enabled && canAct && state.phase === 'play' && ui.quizKey !== turnKey) {
+      ui.quizKey = turnKey;
+      const round = Math.floor(state.turn.number / Math.max(1, state.players.length));
+      if (quizDue(getLearn().quizFrequency, round)) {
+        setTimeout(() => {
+          if (!alive || store.state.turn.number !== state.turn.number) return;
+          // TODO(quiz bonus): when the engine's quizBonus action lands and QUIZ_BONUS_AVAILABLE is
+          // true, pass an onCorrect that dispatches it (amount from getLearn().quizBonus).
+          void askTurnQuestion(content, [saveId, turnKey]);
+        }, 400);
+      }
+    }
+
     const phaseText =
       state.phase === 'initialBuild'
         ? `Opening ${state.initialIndex < state.players.length ? 1 : 2}/${rules.initialBuildTurns}`
@@ -428,7 +525,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       h('div', { class: 'topbar-player' }, playerChip(me, cur), h('span', { class: 'cash' }, money(me.cash))),
       h('div', { class: 'topbar-phase' }, h('span', null, phaseText), lock === 'initial' && h('span', { class: 'pill' }, 'Build only')),
     );
-    fab.hidden = state.players[d.viewer ?? cur].position == null;
+    handle.setAttribute('aria-expanded', String(ui.sheetOpen));
 
     mount(barEl, renderBar());
     mount(
@@ -502,6 +599,9 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
   store.start();
 
   return () => {
+    alive = false;
+    unsubLearn();
+    learn.dispose();
     unsub();
     unsubSettings();
     store.dispose();

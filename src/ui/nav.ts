@@ -7,6 +7,8 @@ export interface Nav {
   load(): void;
   rules(): void;
   settings(): void;
+  /** Atlas collection + quiz. */
+  atlas(): void;
   openGame(id: string): void;
   /** Start a new game; `contentId` picks the map (default: last used, else the default map). */
   startGame(players: SeatSetup[], seed?: number, contentId?: string): void;

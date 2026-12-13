@@ -32,6 +32,10 @@ export const TUNE = {
   /** Cash to keep after the first / second train upgrade. */
   upgradeKeepFirst: 45,
   upgradeKeepSecond: 70,
+  /** Cash kept back during the opening build (the second plan and capital links keep 5 more). */
+  openingReserve: 10,
+  /** Upper bound on the cash kept back for a plan's track-use fees when building. */
+  feeReserveCap: 4,
   /** Candidate counts. */
   topPairs: 9,
   topTriples: 6,

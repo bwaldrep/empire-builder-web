@@ -1042,3 +1042,439 @@ code {
     justify-self: center;
   }
 }
+
+/* ---------------------------------------------------------------- learning: atlas, quiz */
+
+/* bottom-sheet handle (tap / swipe to collapse) */
+.sheet-handle {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 22px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  touch-action: none;
+}
+.sheet-handle::after {
+  /* larger hit area (44px) reaching up over the map edge */
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -22px;
+  height: 44px;
+}
+.sheet-grip {
+  display: block;
+  width: 44px;
+  height: 5px;
+  margin: 8px auto 0;
+  border-radius: 3px;
+  background: rgba(244, 241, 232, 0.35);
+}
+.sheet:not(.open) .sheet-grip {
+  background: var(--accent);
+}
+
+.learn-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60; /* above toasts: a card or question is what the player is reading */
+  background: rgba(10, 14, 16, 0.6);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: calc(12px + var(--safe-t)) var(--safe-r) 0 var(--safe-l);
+  touch-action: pan-y;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.learn-overlay[hidden] {
+  display: none;
+}
+.learn-sheet {
+  width: 100%;
+  max-width: 520px;
+  max-height: 88vh;
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--slate-2);
+  border: 2px solid var(--line);
+  border-bottom: 0;
+  border-radius: 20px 20px 0 0;
+  padding: 8px 18px calc(18px + var(--safe-b));
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.5);
+  animation: sheet-up 0.2s ease-out;
+}
+.learn-sheet:focus {
+  outline: none;
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+.atlas-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 46px;
+}
+.atlas-kicker {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--chalk-dim);
+  font-weight: 700;
+}
+.atlas-back {
+  min-height: 44px;
+  padding-left: 4px;
+}
+.atlas-close {
+  margin-left: auto;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.7rem;
+}
+.atlas-title {
+  font-size: 1.55rem;
+  margin: 2px 0 4px;
+  outline: none;
+}
+.atlas-sub {
+  margin: 0 0 10px;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.atlas-summary {
+  font-size: 1.02rem;
+  margin: 8px 0 12px;
+}
+.event-text {
+  margin: 6px 0 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f3ecd8;
+  color: #23201a;
+  font-weight: 600;
+}
+.atlas-details {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  color: rgba(244, 241, 232, 0.88);
+  font-size: 0.94rem;
+}
+.atlas-details li + li {
+  margin-top: 6px;
+}
+.atlas-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.atlas-stat {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+}
+.atlas-stat dt {
+  font-size: 0.75rem;
+  color: var(--chalk-dim);
+}
+.atlas-stat dd {
+  margin: 2px 0 0;
+  font-weight: 700;
+}
+.atlas-stat small {
+  display: block;
+  font-weight: 500;
+  font-size: 0.72rem;
+  color: var(--chalk-dim);
+}
+.atlas-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.atlas-chip {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 99px;
+  border: 2px solid var(--line);
+  background: rgba(0, 0, 0, 0.18);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.atlas-foot {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.atlas-foot.row-2 {
+  display: grid;
+}
+
+/* quiz */
+.quiz-prompt {
+  font-size: 1.3rem;
+}
+.quiz-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.quiz-option {
+  min-height: 52px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: var(--slate-3);
+  font-weight: 650;
+  text-align: left;
+}
+.quiz-option:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.quiz-option.right {
+  opacity: 1;
+  background: #c9f1df;
+  border-color: var(--go);
+  color: #06241a;
+}
+.quiz-option.wrong {
+  opacity: 1;
+  background: #ffd0bf;
+  border-color: var(--danger);
+  color: #3a1203;
+}
+.quiz-verdict {
+  margin: 14px 0 0;
+  font-weight: 800;
+  font-size: 1.1rem;
+  outline: none;
+}
+.quiz-verdict.ok {
+  color: var(--go);
+}
+.quiz-verdict.no {
+  color: #ffb495;
+}
+
+/* learning toasts */
+.toast-rich {
+  position: relative;
+  padding-right: 40px;
+}
+.toast-x {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  font-size: 1.3rem;
+  color: inherit;
+  opacity: 0.6;
+}
+.learn-toast {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.learn-fact {
+  font-weight: 500;
+  font-size: 0.86rem;
+}
+.learn-more {
+  align-self: flex-start;
+  min-height: 32px;
+  color: #8a4b00;
+}
+
+/* info affordances in panels */
+.info-i {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  font-size: 0.7rem;
+  font-weight: 800;
+  font-style: italic;
+  font-family: Georgia, serif;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.learn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.info-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  border: 1.5px solid rgba(35, 32, 26, 0.35);
+  background: rgba(255, 255, 255, 0.5);
+  color: #23201a;
+  font-weight: 650;
+  font-size: 0.85rem;
+}
+.city-name-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  font-size: 1rem;
+}
+.city-name-btn .info-i {
+  color: var(--accent);
+}
+.split-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.split-btn .btn:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.btn-info {
+  min-width: 40px;
+  padding: 0 8px;
+  border-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  color: var(--accent);
+}
+
+/* atlas screen */
+.atlas-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  margin: 4px 0 10px;
+  border-radius: var(--radius);
+  border: 2px solid var(--line);
+  background: var(--slate-2);
+}
+.atlas-progress {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.atlas-progress b {
+  font-size: 1.6rem;
+  color: var(--accent);
+}
+.atlas-progress span {
+  color: var(--chalk-dim);
+}
+.atlas-meter {
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+.atlas-meter span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.quiz-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+.quiz-stats div {
+  text-align: center;
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.2);
+}
+.quiz-stats dt {
+  font-size: 0.72rem;
+  color: var(--chalk-dim);
+}
+.quiz-stats dd {
+  margin: 0;
+  font-weight: 800;
+  font-size: 1.15rem;
+}
+.atlas-packs {
+  margin-bottom: 10px;
+}
+.atlas-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 1.05rem;
+  margin: 18px 0 8px;
+}
+.atlas-count {
+  font-size: 0.85rem;
+  color: var(--chalk-dim);
+  font-variant-numeric: tabular-nums;
+}
+.atlas-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 8px;
+}
+.atlas-tile {
+  width: 100%;
+  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: var(--slate-2);
+  text-align: center;
+  font-size: 0.84rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.atlas-tile-icon {
+  color: var(--accent);
+  font-size: 1rem;
+}
+.atlas-tile.locked {
+  border-style: dashed;
+  background: rgba(0, 0, 0, 0.18);
+  color: rgba(244, 241, 232, 0.3);
+}
+.atlas-tile.locked .atlas-tile-icon {
+  color: rgba(244, 241, 232, 0.25);
+  filter: blur(0.5px);
+}
+.settings-group {
+  margin-top: 8px;
+}

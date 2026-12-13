@@ -6,6 +6,7 @@ import type { SeatSetup } from '../storage/index.ts';
 import { toast } from './components/toasts.ts';
 import type { Nav } from './nav.ts';
 import { gameScreen } from './screens/game.ts';
+import { atlasScreen } from './screens/atlas.ts';
 import { homeScreen } from './screens/home.ts';
 import { loadGameScreen } from './screens/load-game.ts';
 import { newGameScreen } from './screens/new-game.ts';
@@ -28,6 +29,7 @@ export function startApp(root: HTMLElement): void {
     load: () => show(loadGameScreen),
     rules: () => show(rulesScreen),
     settings: () => show(settingsScreen),
+    atlas: () => show(atlasScreen),
     openGame: (id: string) => {
       loadGame(id).then(
         (rec) => {

@@ -3,7 +3,7 @@
 // Env overrides for balance experiments (content files are not touched):
 //   WIN_CASH=300  PAYOUT_MULT=1.2  SIM_VERBOSE=1  AI_TUNE='{"buildCharge":0.6}'
 // Prints one line per game and aggregate stats. Not type-checked (Node globals).
-import { applyAction, connectedCapitals, createGame } from '../src/engine/index.ts';
+import { applyAction, connectedCapitals, createGame, ferryBetween } from '../src/engine/index.ts';
 import { contentPacks, defaultContentId, getContent } from '../src/content/registry.ts';
 import { chooseTurn } from '../src/ai/bot.ts';
 import { TUNE } from '../src/ai/planner.ts';
@@ -34,6 +34,7 @@ const nPlayers = Number(process.argv[3] ?? 2);
 const roundCap = Number(process.argv[4] ?? 300);
 const seed0 = Number(process.argv[5] ?? 1);
 const verbose = process.env.SIM_VERBOSE === '1';
+const quiet = process.env.SIM_QUIET === '1';
 
 /** applyAction micro benchmark (all actions replayed by the sim). */
 const bench = { ms: 0, n: 0 };
@@ -43,7 +44,7 @@ const colors = ['#c33', '#33c', '#3a3', '#c90', '#909', '#099'];
 function playGame(seed) {
   const players = Array.from({ length: nPlayers }, (_, i) => ({ name: `AI${i + 1}`, color: colors[i], kind: 'ai' }));
   let s = createGame(content, { seed, players, winCash });
-  const stats = players.map(() => ({ deliveries: 0, discards: 0, stalls: 0, turns: 0, ms: 0, maxMs: 0, upgrades: 0, payout: 0 }));
+  const stats = players.map(() => ({ deliveries: 0, discards: 0, stalls: 0, turns: 0, ms: 0, maxMs: 0, upgrades: 0, payout: 0, ferryRides: 0, ferryBuilds: 0, idle: 0, maxIdle: 0 }));
   let illegal = 0;
   let playerTurns = 0;
   const maxTurns = roundCap * nPlayers + 2 * nPlayers;
@@ -84,10 +85,18 @@ function playGame(seed) {
         progress = true;
       }
       if (a.type === 'upgrade') st.upgrades++;
+      if (a.type === 'buildFerry') st.ferryBuilds++;
+      if (a.type === 'move' && a.path.length >= 2) {
+        const f = ferryBetween(content.map, a.path[a.path.length - 2], a.path[a.path.length - 1]);
+        if (f && !s.players[p].ferries.includes(f.id)) st.ferryRides++;
+      }
       if (a.type === 'move' || a.type === 'build' || a.type === 'buildFerry' || a.type === 'upgrade' || a.type === 'pickup') progress = true;
     }
     if (s.phase === 'play' || s.phase === 'gameOver') {
       if (!progress) st.stalls++;
+      // "Stranded": consecutive turns without a delivery.
+      if (actions.some((a) => a.type === 'deliver')) st.idle = 0;
+      else st.maxIdle = Math.max(st.maxIdle, ++st.idle);
     }
     if (verbose) console.log(`  t${s.turn.number} P${p} cash ${cash0}->${s.players[p].cash} ${actions.map((a) => a.type).join(',')}`);
     playerTurns++;
@@ -104,9 +113,9 @@ for (let g = 0; g < games; g++) {
   const parts = r.s.players.map((pl, i) => {
     const st = r.stats[i];
     const caps = connectedCapitals(content, r.s, i).length;
-    return `${pl.name}: ƒ${pl.cash} caps ${caps} del ${st.deliveries} disc ${st.discards} stall ${st.stalls} ${pl.train} ${(st.ms / st.turns).toFixed(1)}ms(max ${st.maxMs.toFixed(0)})`;
+    return `${pl.name}: ƒ${pl.cash} caps ${caps} del ${st.deliveries} disc ${st.discards} stall ${st.stalls} dry ${st.maxIdle} ${pl.train} ${(st.ms / st.turns).toFixed(1)}ms(max ${st.maxMs.toFixed(0)})`;
   });
-  console.log(`seed ${seed}: ${r.finished ? `winner ${r.s.players[r.s.winner].name}` : 'NO WINNER'} rounds ${r.rounds}${r.illegal ? ` ILLEGAL ${r.illegal}` : ''}\n   ${parts.join('\n   ')}`);
+  if (!quiet) console.log(`seed ${seed}: ${r.finished ? `winner ${r.s.players[r.s.winner].name}` : 'NO WINNER'} rounds ${r.rounds}${r.illegal ? ` ILLEGAL ${r.illegal}` : ''}\n   ${parts.join('\n   ')}`);
 }
 
 const fin = results.filter((r) => r.finished);
@@ -121,6 +130,16 @@ console.log(`stall turns ${allStats.reduce((a, s) => a + s.stalls, 0)} of ${tota
 console.log(`illegal ${results.reduce((a, r) => a + r.illegal, 0)}`);
 console.log(`ms/turn avg ${(allStats.reduce((a, s) => a + s.ms, 0) / totalTurns).toFixed(1)}, max ${Math.max(...allStats.map((s) => s.maxMs)).toFixed(0)}`);
 console.log(`applyAction: ${bench.n} calls, ${((1000 * bench.ms) / Math.max(1, bench.n)).toFixed(1)} µs/call avg`);
+console.log(`ferry rides on others' ferries ${allStats.reduce((a, s) => a + s.ferryRides, 0)}, ferries built ${allStats.reduce((a, s) => a + s.ferryBuilds, 0)}`);
+console.log(`longest run of turns without a delivery: avg ${avg(allStats.map((s) => s.maxIdle)).toFixed(1)}, max ${Math.max(...allStats.map((s) => s.maxIdle))}`);
+const capCount = new Map();
+for (const r of results) for (let i = 0; i < nPlayers; i++) for (const c of connectedCapitals(content, r.s, i)) capCount.set(c, (capCount.get(c) ?? 0) + 1);
+const winCaps = new Map();
+for (const r of fin) for (const c of connectedCapitals(content, r.s, r.s.winner)) winCaps.set(c, (winCaps.get(c) ?? 0) + 1);
+console.log(
+  `capitals linked at game end (all players / winners of ${fin.length}): ` +
+    content.map.cities.filter((c) => c.kind === 'capital').map((c) => `${c.name} ${capCount.get(c.id) ?? 0}/${winCaps.get(c.id) ?? 0}`).join(', '),
+);
 const wins = new Map();
 for (const r of fin) wins.set(r.s.winner, (wins.get(r.s.winner) ?? 0) + 1);
 console.log(`wins by seat id: ${[...wins.entries()].map(([k, v]) => `P${k}:${v}`).join(' ')}`);

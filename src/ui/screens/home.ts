@@ -5,6 +5,7 @@ import { logo } from '../components/common.ts';
 import { h, mount } from '../dom.ts';
 import type { Nav } from '../nav.ts';
 import { getSettings } from '../settings.ts';
+import { atlasPacks } from './atlas.ts';
 import { DEFAULT_SETUP } from './new-game.ts';
 
 function describeSetup(): string {
@@ -40,6 +41,8 @@ export function homeScreen(root: HTMLElement, nav: Nav): () => void {
       ),
       h('div', { class: 'row-2' }, h('button', { class: 'btn', onclick: nav.newGame }, 'New game…'), h('button', { class: 'btn', onclick: nav.load }, 'Load')),
       h('div', { class: 'row-2' }, h('button', { class: 'btn', onclick: nav.rules }, 'Rules'), h('button', { class: 'btn', onclick: nav.settings }, 'Settings')),
+      atlasPacks().length > 0 &&
+        h('button', { class: 'btn', onclick: nav.atlas }, 'Atlas & quiz', h('span', { class: 'btn-sub' }, 'Your collection of places, goods and real events')),
     );
   };
   render(null);
