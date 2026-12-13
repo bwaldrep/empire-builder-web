@@ -148,6 +148,12 @@ export interface RulesConfig {
   lakeCost: number;
   ferryMaxOwners: number;
   trains: Record<TrainType, TrainSpec>;
+  /**
+   * Optional windfall-tax bands (engine default when omitted:
+   * cash >= 200: 25, >= 150: 20, >= 100: 15, >= 50: 10, else 0).
+   * The highest band whose `minCash` <= cash applies.
+   */
+  taxBands?: { minCash: number; tax: number }[];
 }
 
 export interface GameContent {
@@ -205,6 +211,11 @@ export interface TurnState {
   capitalExits: Record<string, number>;
   /** True once the player has built/upgraded (movement is no longer allowed). */
   buildStarted: boolean;
+  /**
+   * True once the player has done anything this turn (move, load, build, ...).
+   * `discardHand` is only legal while this is false. Optional for backward compat.
+   */
+  acted?: boolean;
 }
 
 export type Phase = 'initialBuild' | 'play' | 'gameOver';
@@ -261,6 +272,10 @@ export type ActionResult =
 
 export interface NewGameOptions {
   seed: number;
+  /** Optional game id (default derived from seed). */
+  id?: string;
+  /** Optional creation timestamp supplied by the caller (engine never reads the clock; default 0). */
+  createdAt?: number;
   players: { name: string; color: string; kind: PlayerKind }[];
 }
 

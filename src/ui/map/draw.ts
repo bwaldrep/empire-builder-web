@@ -1,0 +1,512 @@
+/**
+ * Canvas draw layers for the map. Pure drawing: takes a scene + camera and
+ * paints. Never computes rules — the scene is assembled by the Game screen
+ * from engine results.
+ */
+import type { GameContent, GameState, MilepostId } from '../../engine/types';
+import { paletteFor, traceShape } from '../palette';
+import { type MapModel, S } from './geometry';
+
+export interface Camera {
+  /** CSS px per world unit. */
+  scale: number;
+  /** CSS px offset of world origin. */
+  tx: number;
+  ty: number;
+}
+
+export type PreviewKind = 'build' | 'move' | 'place' | 'ferry';
+
+export interface MapPreview {
+  kind: PreviewKind;
+  path: MilepostId[];
+  /** Bubble text near the end of the path. */
+  label: string;
+  ok: boolean;
+}
+
+export interface TrainAnim {
+  player: number;
+  path: MilepostId[];
+  start: number;
+  msPerStep: number;
+}
+
+export interface MapScene {
+  state: GameState;
+  selected: MilepostId | null;
+  preview: MapPreview | null;
+  reach: ReadonlySet<MilepostId> | null;
+  reachColor: string;
+  targetCities: string[];
+  supplyCities: string[];
+  anim: TrainAnim | null;
+}
+
+export const COLORS = {
+  sea: '#17232b',
+  seaGrain: 'rgba(255,255,255,0.025)',
+  land: '#2f3d38',
+  landEdge: '#4a5a52',
+  dot: 'rgba(240,236,222,0.55)',
+  hills: '#cdb48a',
+  peaks: '#f4f1e8',
+  river: '#5fa6d6',
+  lake: '#7cc0e6',
+  ferry: '#a9d6f5',
+  city: '#f4ecd6',
+  cityInk: '#1d2622',
+  capitalFill: 'rgba(244,214,140,0.22)',
+  label: '#fbf7ea',
+  preview: '#ffffff',
+  bad: '#ff8a8a',
+  target: '#ffe066',
+  supply: '#7ee0b5',
+};
+
+// ------------------------------------------------------------ land layer cache
+
+const LAND_RES = 2.5; // offscreen px per world unit
+const landCache = new WeakMap<MapModel, HTMLCanvasElement>();
+
+function landLayer(m: MapModel): HTMLCanvasElement {
+  const hit = landCache.get(m);
+  if (hit) return hit;
+  const pad = S * 2;
+  const c = document.createElement('canvas');
+  c.width = Math.ceil((m.width + pad * 2) * LAND_RES);
+  c.height = Math.ceil((m.height + pad * 2) * LAND_RES);
+  const g = c.getContext('2d')!;
+  g.scale(LAND_RES, LAND_RES);
+  g.translate(pad, pad);
+  // coast glow
+  g.fillStyle = COLORS.landEdge;
+  g.beginPath();
+  for (let id = 0; id < m.count; id++) {
+    if (m.terrain[id] === 'none') continue;
+    g.moveTo(m.xs[id] + S * 0.85, m.ys[id]);
+    g.arc(m.xs[id], m.ys[id], S * 0.85, 0, Math.PI * 2);
+  }
+  g.fill();
+  g.fillStyle = COLORS.land;
+  g.beginPath();
+  for (let id = 0; id < m.count; id++) {
+    if (m.terrain[id] === 'none') continue;
+    g.moveTo(m.xs[id] + S * 0.72, m.ys[id]);
+    g.arc(m.xs[id], m.ys[id], S * 0.72, 0, Math.PI * 2);
+  }
+  g.fill();
+  // chalk grain (deterministic)
+  let seed = 1234567;
+  const rnd = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  };
+  g.globalCompositeOperation = 'source-atop';
+  const n = Math.floor((c.width * c.height) / 90);
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.05)';
+    g.fillRect(rnd() * (m.width + pad * 2) - pad, rnd() * (m.height + pad * 2) - pad, 0.6, 0.6);
+  }
+  landCache.set(m, c);
+  return c;
+}
+
+// ------------------------------------------------------------------- helpers
+
+function hexPath(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  for (let i = 0; i < 6; i++) {
+    const a = Math.PI / 6 + (i * Math.PI) / 3;
+    const px = x + Math.cos(a) * r;
+    const py = y + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+function bubble(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, ok: boolean) {
+  ctx.font = '600 13px system-ui, sans-serif';
+  const w = ctx.measureText(text).width + 14;
+  const h = 22;
+  const bx = Math.round(x - w / 2);
+  const by = Math.round(y - h - 14);
+  ctx.fillStyle = ok ? '#fbf7ea' : '#ffd6d6';
+  ctx.strokeStyle = '#1d2622';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, w, h, 8);
+  ctx.moveTo(x - 5, by + h);
+  ctx.lineTo(x, by + h + 6);
+  ctx.lineTo(x + 5, by + h);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#1d2622';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, by + h / 2 + 0.5);
+}
+
+function trainPoint(m: MapModel, scene: MapScene, player: number, now: number): [number, number] | null {
+  const a = scene.anim;
+  if (a && a.player === player && a.path.length > 1) {
+    const t = (now - a.start) / a.msPerStep;
+    if (t < a.path.length - 1) {
+      const i = Math.max(0, Math.floor(t));
+      const f = Math.max(0, t - i);
+      const p = a.path[i];
+      const q = a.path[i + 1];
+      return [m.xs[p] + (m.xs[q] - m.xs[p]) * f, m.ys[p] + (m.ys[q] - m.ys[p]) * f];
+    }
+  }
+  const pos = scene.state.players[player]?.position;
+  if (pos == null) return null;
+  return [m.xs[pos], m.ys[pos]];
+}
+
+// ---------------------------------------------------------------------- draw
+
+/** Paints the whole map. Returns true if another frame is needed (animation). */
+export function drawMap(
+  ctx: CanvasRenderingContext2D,
+  content: GameContent,
+  m: MapModel,
+  scene: MapScene,
+  cam: Camera,
+  cssW: number,
+  cssH: number,
+  dpr: number,
+  now: number,
+): boolean {
+  const { scale, tx, ty } = cam;
+  const spacing = S * scale; // CSS px between mileposts
+  const px = 1 / scale; // one CSS px in world units
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = COLORS.sea;
+  ctx.fillRect(0, 0, cssW, cssH);
+
+  // world-space transform
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * tx, dpr * ty);
+  const vx0 = -tx / scale - S;
+  const vy0 = -ty / scale - S;
+  const vx1 = (cssW - tx) / scale + S;
+  const vy1 = (cssH - ty) / scale + S;
+  const vis = (id: number) => {
+    const x = m.xs[id];
+    const y = m.ys[id];
+    return x >= vx0 && x <= vx1 && y >= vy0 && y <= vy1;
+  };
+
+  // land
+  const land = landLayer(m);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(land, -S * 2, -S * 2, land.width / LAND_RES, land.height / LAND_RES);
+
+  // capitals (cluster tint, under everything)
+  ctx.fillStyle = COLORS.capitalFill;
+  ctx.strokeStyle = 'rgba(244,214,140,0.65)';
+  ctx.lineWidth = Math.max(1.2 * px, S * 0.08);
+  ctx.beginPath();
+  for (const city of content.map.cities) {
+    if (city.kind !== 'capital') continue;
+    hexPath(ctx, m.xs[city.milepost], m.ys[city.milepost], S * 1.35);
+  }
+  ctx.fill();
+  ctx.stroke();
+
+  // water crossings: short strokes perpendicular to each crossing edge
+  for (const w of content.map.water) {
+    ctx.strokeStyle = w.kind === 'lake' ? COLORS.lake : COLORS.river;
+    ctx.lineWidth = Math.max((w.kind === 'lake' ? 3 : 2) * px, S * (w.kind === 'lake' ? 0.28 : 0.16));
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const [a, b] of w.edges) {
+      const mx = (m.xs[a] + m.xs[b]) / 2;
+      const my = (m.ys[a] + m.ys[b]) / 2;
+      if (mx < vx0 || mx > vx1 || my < vy0 || my > vy1) continue;
+      const dx = m.xs[b] - m.xs[a];
+      const dy = m.ys[b] - m.ys[a];
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = (-dy / len) * S * 0.36;
+      const ny = (dx / len) * S * 0.36;
+      ctx.moveTo(mx - nx, my - ny);
+      ctx.lineTo(mx + nx, my + ny);
+    }
+    ctx.stroke();
+  }
+
+  // ferries
+  ctx.strokeStyle = COLORS.ferry;
+  ctx.lineWidth = Math.max(1.5 * px, S * 0.14);
+  ctx.setLineDash([S * 0.5, S * 0.4]);
+  ctx.beginPath();
+  for (const f of content.map.ferries) {
+    const [a, b] = f.ends;
+    ctx.moveTo(m.xs[a], m.ys[a]);
+    ctx.lineTo(m.xs[b], m.ys[b]);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // terrain dots
+  const dotR = Math.min(2.6, Math.max(0.8, spacing * 0.09)) * px;
+  ctx.fillStyle = COLORS.dot;
+  ctx.beginPath();
+  for (let id = 0; id < m.count; id++) {
+    if (m.terrain[id] !== 'plain' || !vis(id)) continue;
+    ctx.rect(m.xs[id] - dotR, m.ys[id] - dotR, dotR * 2, dotR * 2);
+  }
+  ctx.fill();
+  const hs = Math.min(5, Math.max(1.6, spacing * 0.18)) * px;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = COLORS.hills;
+  ctx.lineWidth = Math.max(1 * px, hs * 0.35);
+  ctx.beginPath();
+  for (let id = 0; id < m.count; id++) {
+    if (m.terrain[id] !== 'hills' || !vis(id)) continue;
+    const x = m.xs[id];
+    const y = m.ys[id];
+    ctx.moveTo(x - hs, y + hs * 0.6);
+    ctx.lineTo(x, y - hs * 0.6);
+    ctx.lineTo(x + hs, y + hs * 0.6);
+  }
+  ctx.stroke();
+  const ps = hs * 1.35;
+  ctx.strokeStyle = COLORS.peaks;
+  ctx.lineWidth = Math.max(1.6 * px, ps * 0.45);
+  ctx.beginPath();
+  for (let id = 0; id < m.count; id++) {
+    if (m.terrain[id] !== 'peaks' || !vis(id)) continue;
+    const x = m.xs[id];
+    const y = m.ys[id];
+    ctx.moveTo(x - ps, y + ps * 0.7);
+    ctx.lineTo(x, y - ps * 0.7);
+    ctx.lineTo(x + ps, y + ps * 0.7);
+  }
+  ctx.stroke();
+
+  // player track
+  const tw = Math.max(2.6 * px, S * 0.3);
+  const byPlayer = new Map<number, [number, number][]>();
+  for (const [key, owner] of Object.entries(scene.state.track)) {
+    const dash = key.indexOf('-');
+    const a = Number(key.slice(0, dash));
+    const b = Number(key.slice(dash + 1));
+    if (!vis(a) && !vis(b)) continue;
+    let list = byPlayer.get(owner);
+    if (!list) byPlayer.set(owner, (list = []));
+    list.push([a, b]);
+  }
+  ctx.lineCap = 'round';
+  // dark under-stroke for contrast
+  ctx.strokeStyle = 'rgba(10,14,12,0.6)';
+  ctx.lineWidth = tw + 2 * px;
+  ctx.beginPath();
+  for (const list of byPlayer.values()) {
+    for (const [a, b] of list) {
+      ctx.moveTo(m.xs[a], m.ys[a]);
+      ctx.lineTo(m.xs[b], m.ys[b]);
+    }
+  }
+  ctx.stroke();
+  for (const [owner, list] of byPlayer) {
+    const pl = scene.state.players[owner];
+    const pal = paletteFor(pl?.color ?? '#ffffff', owner);
+    ctx.strokeStyle = pal.color;
+    ctx.lineWidth = tw;
+    ctx.beginPath();
+    for (const [a, b] of list) {
+      ctx.moveTo(m.xs[a], m.ys[a]);
+      ctx.lineTo(m.xs[b], m.ys[b]);
+    }
+    ctx.stroke();
+    if (pal.dash.length && spacing > 6) {
+      ctx.strokeStyle = 'rgba(20,26,24,0.55)';
+      ctx.lineWidth = tw * 0.35;
+      ctx.lineCap = 'butt';
+      ctx.setLineDash(pal.dash.map((d) => (d * S) / 10));
+      ctx.beginPath();
+      for (const [a, b] of list) {
+        ctx.moveTo(m.xs[a], m.ys[a]);
+        ctx.lineTo(m.xs[b], m.ys[b]);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.lineCap = 'round';
+    }
+  }
+
+  // cities (villages: circle, towns: square, capitals: hexagon centre)
+  const cr = Math.max(3.2 * px, S * 0.32);
+  ctx.fillStyle = COLORS.city;
+  ctx.strokeStyle = COLORS.cityInk;
+  ctx.lineWidth = Math.max(1.2 * px, S * 0.08);
+  ctx.beginPath();
+  for (const city of content.map.cities) {
+    const id = city.milepost;
+    if (!vis(id)) continue;
+    const x = m.xs[id];
+    const y = m.ys[id];
+    if (city.kind === 'village') {
+      ctx.moveTo(x + cr, y);
+      ctx.arc(x, y, cr, 0, Math.PI * 2);
+    } else if (city.kind === 'town') {
+      ctx.rect(x - cr * 1.05, y - cr * 1.05, cr * 2.1, cr * 2.1);
+    } else {
+      hexPath(ctx, x, y, cr * 1.4);
+    }
+  }
+  ctx.fill();
+  ctx.stroke();
+
+  // reachable mileposts (move mode)
+  if (scene.reach && scene.reach.size) {
+    ctx.strokeStyle = scene.reachColor;
+    ctx.globalAlpha = 0.75;
+    ctx.lineWidth = 1.5 * px;
+    const rr = Math.max(2.5, Math.min(5, spacing * 0.22)) * px;
+    ctx.beginPath();
+    for (const id of scene.reach) {
+      if (!vis(id)) continue;
+      ctx.moveTo(m.xs[id] + rr, m.ys[id]);
+      ctx.arc(m.xs[id], m.ys[id], rr, 0, Math.PI * 2);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // city highlights (selected demand)
+  const ringR = S * 1.7;
+  const ringW = Math.max(2.5 * px, S * 0.18);
+  if (scene.supplyCities.length) {
+    ctx.strokeStyle = COLORS.supply;
+    ctx.lineWidth = ringW;
+    ctx.setLineDash([S * 0.45, S * 0.3]);
+    ctx.beginPath();
+    for (const cid of scene.supplyCities) {
+      const c = m.cityById.get(cid);
+      if (!c) continue;
+      ctx.moveTo(m.xs[c.milepost] + ringR, m.ys[c.milepost]);
+      ctx.arc(m.xs[c.milepost], m.ys[c.milepost], ringR, 0, Math.PI * 2);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if (scene.targetCities.length) {
+    ctx.strokeStyle = COLORS.target;
+    ctx.lineWidth = ringW * 1.3;
+    ctx.beginPath();
+    for (const cid of scene.targetCities) {
+      const c = m.cityById.get(cid);
+      if (!c) continue;
+      const x = m.xs[c.milepost];
+      const y = m.ys[c.milepost];
+      ctx.moveTo(x + ringR, y);
+      ctx.arc(x, y, ringR, 0, Math.PI * 2);
+      ctx.moveTo(x + ringR * 1.35, y);
+      ctx.arc(x, y, ringR * 1.35, 0, Math.PI * 2);
+    }
+    ctx.stroke();
+  }
+
+  // preview path
+  const pv = scene.preview;
+  if (pv && pv.path.length > 1) {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (pv.kind === 'move') {
+      ctx.strokeStyle = 'rgba(255,224,102,0.35)';
+      ctx.lineWidth = tw * 2.2;
+      ctx.beginPath();
+      pv.path.forEach((id, i) => (i ? ctx.lineTo(m.xs[id], m.ys[id]) : ctx.moveTo(m.xs[id], m.ys[id])));
+      ctx.stroke();
+      ctx.strokeStyle = pv.ok ? COLORS.target : COLORS.bad;
+      ctx.lineWidth = Math.max(2.5 * px, tw * 0.6);
+    } else {
+      ctx.strokeStyle = pv.ok ? COLORS.preview : COLORS.bad;
+      ctx.lineWidth = Math.max(2.5 * px, tw * 0.7);
+      ctx.setLineDash([S * 0.45, S * 0.3]);
+    }
+    ctx.beginPath();
+    pv.path.forEach((id, i) => (i ? ctx.lineTo(m.xs[id], m.ys[id]) : ctx.moveTo(m.xs[id], m.ys[id])));
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // ---------------------------------------------------- screen-space overlay
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const sx = (id: number) => m.xs[id] * scale + tx;
+  const sy = (id: number) => m.ys[id] * scale + ty;
+
+  // labels
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.lineJoin = 'round';
+  for (const city of content.map.cities) {
+    const minSpacing = city.kind === 'capital' ? 3.5 : city.kind === 'town' ? 11 : 19;
+    if (spacing < minSpacing || !vis(city.milepost)) continue;
+    const size = city.kind === 'capital' ? 13 : city.kind === 'town' ? 11.5 : 10.5;
+    ctx.font = `${city.kind === 'capital' ? 700 : 600} ${size}px system-ui, sans-serif`;
+    const text = city.kind === 'capital' ? city.name.toUpperCase() : city.name;
+    const x = sx(city.milepost);
+    const y = sy(city.milepost) + (city.kind === 'capital' ? S * 1.35 * scale + 2 : cr * scale + 3);
+    ctx.strokeStyle = 'rgba(16,22,20,0.85)';
+    ctx.lineWidth = 3.5;
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = city.kind === 'capital' ? '#ffe7a8' : COLORS.label;
+    ctx.fillText(text, x, y);
+  }
+
+  // selected milepost
+  if (scene.selected != null) {
+    const x = sx(scene.selected);
+    const y = sy(scene.selected);
+    ctx.strokeStyle = '#1d2622';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y, 11, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+
+  // trains
+  let animating = false;
+  const seen = new Map<string, number>();
+  scene.state.players.forEach((pl, i) => {
+    const pt = trainPoint(m, scene, i, now);
+    if (!pt) return;
+    if (scene.anim && scene.anim.player === i) {
+      animating = now - scene.anim.start < (scene.anim.path.length - 1) * scene.anim.msPerStep;
+    }
+    const k = `${Math.round(pt[0])},${Math.round(pt[1])}`;
+    const n = seen.get(k) ?? 0;
+    seen.set(k, n + 1);
+    const x = pt[0] * scale + tx + n * 7;
+    const y = pt[1] * scale + ty - n * 7;
+    const pal = paletteFor(pl.color, i);
+    const r = 8.5;
+    ctx.beginPath();
+    traceShape(ctx, pal.shape, x, y, r + 2.5);
+    ctx.fillStyle = '#10161a';
+    ctx.fill();
+    ctx.beginPath();
+    traceShape(ctx, pal.shape, x, y, r);
+    ctx.fillStyle = pal.color;
+    ctx.fill();
+    ctx.strokeStyle = '#fbf7ea';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  });
+
+  // preview bubble
+  if (pv && pv.label) {
+    const end = pv.path[pv.path.length - 1];
+    bubble(ctx, sx(end), sy(end), pv.label, pv.ok);
+  }
+
+  return animating;
+}
