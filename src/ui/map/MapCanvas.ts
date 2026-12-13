@@ -90,6 +90,11 @@ export class MapCanvas {
     this.animateTo({ scale, tx: this.cssW / 2 - m.xs[id] * scale, ty: this.cssH / 2.4 - m.ys[id] * scale }, 320);
   }
 
+  /** CSS-pixel position of a milepost relative to the canvas (for overlays and tests). */
+  screenOf(id: MilepostId): { x: number; y: number } {
+    return { x: this.model.xs[id] * this.cam.scale + this.cam.tx, y: this.model.ys[id] * this.cam.scale + this.cam.ty };
+  }
+
   fit(): void {
     const pad = 12;
     const m = this.model;

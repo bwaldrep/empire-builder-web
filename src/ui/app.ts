@@ -42,9 +42,12 @@ export function startApp(root: HTMLElement): void {
     },
     startGame: (players: SeatSetup[], seed?: number) => {
       updateSettings({ lastSetup: players.map((p) => ({ ...p })) });
+      const id = newSaveId();
       let state;
       try {
         state = createGame(meridia, {
+          id,
+          createdAt: Date.now(),
           seed: seed ?? Math.floor(Math.random() * 2 ** 32),
           players: players.map((p) => ({ name: p.name, color: p.color, kind: p.kind })),
         });
@@ -52,7 +55,6 @@ export function startApp(root: HTMLElement): void {
         toast((err as Error).message, 'error');
         return;
       }
-      const id = newSaveId();
       void saveGame(id, state).catch(() => toast('Could not save the new game', 'error'));
       show((r, n) => gameScreen(r, n, meridia, id, state));
     },

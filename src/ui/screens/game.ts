@@ -3,7 +3,7 @@
  * bottom sheet. All rule decisions come from the engine; this file only
  * turns taps into previews and Actions.
  */
-import { buildCost, deliverableDemands, findPath, pickupableGoods, reachable } from '../../engine/index.ts';
+import { checkBuildPath, checkMove, deliverableDemands, findPath, pickupableGoods, reachable } from '../../engine/index.ts';
 import type { GameContent, GameState, MilepostId } from '../../engine/types.ts';
 import { exportGame } from '../../storage/index.ts';
 import { playerChip } from '../components/common.ts';
@@ -12,7 +12,7 @@ import { h, mount } from '../dom.ts';
 import type { Child } from '../dom.ts';
 import { contractById, money, safe } from '../engine-helpers.ts';
 import type { MapScene } from '../map/draw.ts';
-import { edgeKeyOf, mapModel } from '../map/geometry.ts';
+import { mapModel } from '../map/geometry.ts';
 import { MapCanvas } from '../map/MapCanvas.ts';
 import type { Nav } from '../nav.ts';
 import { actionsPanel, cityStrip, contractsPanel, logPanel, trainPanel } from '../panels/panels.ts';
@@ -172,32 +172,20 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
         toast('No buildable route from the selected start', 'error');
         return schedule();
       }
-      let cost = 0;
-      let segs = 0;
-      let bad = false;
-      for (let i = 1; i < path.length; i++) {
-        const a = path[i - 1];
-        const b = path[i];
-        if (state.track[edgeKeyOf(a, b)] !== undefined) continue;
-        const c = safe(() => buildCost(content, state, cur, a, b), null);
-        if (c == null) {
-          bad = true;
-          break;
-        }
-        cost += c;
-        if (c > 0) segs++;
+      const chk = safe(
+        () => checkBuildPath(content, state, cur, path),
+        { ok: false as const, error: 'That route cannot be built' },
+      );
+      if (!chk.ok) {
+        return propose({ kind: 'build', path, ok: false, label: 'blocked', note: chk.error });
       }
-      const tooMuch = cost > budgetLeft || cost > me.cash;
+      const segs = chk.segments.length;
       return propose({
         kind: 'build',
         path,
-        ok: !bad && !tooMuch,
-        label: bad ? 'blocked' : money(cost),
-        note: bad
-          ? 'That route crosses a segment you cannot build now'
-          : tooMuch
-            ? `${money(cost)} — over this turn's budget (${money(Math.min(budgetLeft, me.cash))} left)`
-            : `Build ${segs} segment${segs === 1 ? '' : 's'} for ${money(cost)} · ${money(budgetLeft - cost)} left after`,
+        ok: true,
+        label: money(chk.cost),
+        note: `Build ${segs} segment${segs === 1 ? '' : 's'} for ${money(chk.cost)} · ${money(Math.max(0, budgetLeft - chk.cost))} left after`,
       });
     }
     // move
@@ -206,38 +194,34 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       ui.pending = null;
       return schedule();
     }
-    let path = safe(() => findPath(content, state, cur, pos, id, 'move'), null);
+    const path = safe(() => findPath(content, state, cur, pos, id, 'move'), null);
     if (!path || path.length < 2) {
       ui.pending = null;
       toast('No route along track to there', 'error');
       return schedule();
     }
-    const r = reach?.get(id);
-    if (r) {
-      const left = movesLeft - r.cost;
-      return propose({
+    const describe = (pth: MilepostId[], prefix: string): Pending | null => {
+      const chk = safe(() => checkMove(content, state, cur, pth), { ok: false as const, error: 'Cannot move there' });
+      if (!chk.ok) return null;
+      const { cost, feeTotal, ferry } = chk.plan;
+      const left = Math.max(0, movesLeft - cost);
+      return {
         kind: 'move',
-        path,
+        path: pth,
         ok: true,
-        label: `${left} left`,
-        note: `Move ${r.cost}${r.fee ? ` · track fees ${money(r.fee)}` : ''} · ${left} moves left`,
-      });
-    }
+        label: ferry ? 'ferry' : `${left} left`,
+        note: `${prefix}Move ${cost}${feeTotal ? ` · track fees ${money(feeTotal)}` : ''}${ferry ? ' · boards the ferry (ends movement)' : ` · ${left} move${left === 1 ? '' : 's'} left`}`,
+      };
+    };
+    const full = describe(path, '');
+    if (full) return propose(full);
+    // Too far (or blocked): offer the furthest reachable point along the same path.
     let i = path.length - 1;
     while (i > 0 && !reach?.has(path[i])) i--;
-    if (i > 0 && reach) {
-      const full = path.length - 1;
-      path = path.slice(0, i + 1);
-      const rr = reach.get(path[i])!;
-      return propose({
-        kind: 'move',
-        path,
-        ok: true,
-        label: 'partway',
-        note: `Too far (${full}) — move partway: ${rr.cost} moves${rr.fee ? `, fees ${money(rr.fee)}` : ''}`,
-      });
-    }
-    ui.pending = { kind: 'move', path, ok: false, label: 'too far', note: 'Out of moves for this turn' };
+    const part = i > 0 ? describe(path.slice(0, i + 1), `Too far (${path.length - 1}) — partway: `) : null;
+    if (part) return propose({ ...part, label: 'partway' });
+    const why = safe(() => checkMove(content, state, cur, path), { ok: false as const, error: 'Cannot move there' });
+    ui.pending = { kind: 'move', path, ok: false, label: 'no', note: why.ok ? 'Cannot move there' : why.error };
     schedule();
   };
   map.onTap = onTap;
@@ -318,7 +302,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       return h(
         'div',
         { class: 'ctx-bar ctx-hint' },
-        h('span', { class: 'ctx-text' }, `Move: tap a destination · ${movesLeft} moves left`),
+        h('span', { class: 'ctx-text' }, `Move: tap a destination · ${movesLeft} move${movesLeft === 1 ? '' : 's'} left`),
         h('button', { class: 'btn btn-small btn-ghost', onclick: () => setMode('build') }, 'Build mode'),
       );
     }
@@ -505,6 +489,11 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       queued = false;
       render();
     });
+  }
+
+  // Test hook for local automation only (never on a deployed origin).
+  if (location.hostname === 'localhost') {
+    (window as unknown as Record<string, unknown>).__chalkline = { store, map, model, content };
   }
 
   const unsub = store.subscribe(schedule);

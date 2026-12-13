@@ -38,7 +38,9 @@ export async function finaliseServiceWorker() {
   urls.push('./');
   const sw = (await readFile(swPath, 'utf8'))
     .replace('"__PRECACHE__"', JSON.stringify(urls))
-    .replace('__VERSION__', hash.digest('hex').slice(0, 12));
+    .replace('__VERSION__', hash.digest('hex').slice(0, 12))
+    // Register as a classic worker for older Safari/Firefox: drop the module marker tsc emits.
+    .replace(/^export \{\};?\s*$/m, '');
   await writeFile(swPath, sw);
 }
 

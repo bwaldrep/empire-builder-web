@@ -12,7 +12,7 @@ async function boot() {
 
 void boot();
 
-// Offline support. Skipped on localhost so `npm run dev` always serves fresh files.
+// Offline support. sw.js is emitted as an ES module (tsc adds `export {}`), hence type: 'module'. Skipped on localhost so `npm run dev` always serves fresh files.
 const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 if ('serviceWorker' in navigator && !local) {
   window.addEventListener('load', () => {
