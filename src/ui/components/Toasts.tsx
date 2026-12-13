@@ -1,6 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from 'react';
 
-export type ToastKind = 'info' | 'error' | 'success';
+export type ToastKind = 'info' | 'error' | 'success' | 'ai';
 interface Toast {
   id: number;
   text: string;
@@ -16,7 +16,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback<Push>((text, kind = 'info') => {
     const id = next.current++;
     setToasts((t) => [...t.filter((x) => x.text !== text).slice(-2), { id, text, kind }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' ? 4200 : 2600);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' ? 4200 : kind === 'ai' ? 5200 : 2600);
   }, []);
   return (
     <ToastContext.Provider value={push}>

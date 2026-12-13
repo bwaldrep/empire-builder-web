@@ -6,8 +6,11 @@ const SettingsContext = createContext<Ctx>([DEFAULT_SETTINGS, () => undefined]);
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    loadSettings().then(setSettings, () => undefined);
+    loadSettings()
+      .then(setSettings, () => undefined)
+      .finally(() => setLoaded(true));
   }, []);
   const update = useCallback((patch: Partial<Settings>) => {
     setSettings((s) => {
@@ -16,6 +19,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       return next;
     });
   }, []);
+  if (!loaded) return null;
   return <SettingsContext.Provider value={[settings, update]}>{children}</SettingsContext.Provider>;
 }
 

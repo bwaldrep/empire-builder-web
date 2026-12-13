@@ -30,33 +30,49 @@ export interface SaveRecord {
 }
 
 export type AnimationSpeed = 'off' | 'fast' | 'normal' | 'slow';
+export type AiSpeed = 'watch' | 'fast' | 'instant';
+
+export interface SeatSetup {
+  name: string;
+  color: string;
+  kind: PlayerKind;
+}
 
 export interface Settings {
   /** Show a Confirm step before committing a build/move. */
   confirmBeforeCommit: boolean;
   animationSpeed: AnimationSpeed;
-  /** Show the pass-the-phone screen between human turns. */
+  /** Show the pass-the-phone screen between two different human players. */
   handOffScreen: boolean;
+  /** How AI turns are replayed. */
+  aiSpeed: AiSpeed;
+  /** Last player setup used on the New Game screen (one-tap rematch). */
+  lastSetup: SeatSetup[] | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   confirmBeforeCommit: true,
   animationSpeed: 'normal',
   handOffScreen: true,
+  aiSpeed: 'watch',
+  lastSetup: null,
 };
 
-/** ms per milepost for train animation / AI action replay delay. */
-export function speedTiming(s: AnimationSpeed): { stepMs: number; aiDelayMs: number } {
+/** Per-action replay delay and per-milepost animation for AI turns. */
+export function aiTiming(s: AiSpeed): { actionMs: number; stepMs: number } {
   switch (s) {
-    case 'off':
-      return { stepMs: 0, aiDelayMs: 0 };
+    case 'instant':
+      return { actionMs: 0, stepMs: 0 };
     case 'fast':
-      return { stepMs: 40, aiDelayMs: 200 };
-    case 'slow':
-      return { stepMs: 140, aiDelayMs: 900 };
+      return { actionMs: 100, stepMs: 0 };
     default:
-      return { stepMs: 80, aiDelayMs: 500 };
+      return { actionMs: 400, stepMs: 45 };
   }
+}
+
+/** ms per milepost for the human player's train animation. */
+export function stepMsFor(s: AnimationSpeed): number {
+  return s === 'off' ? 0 : s === 'fast' ? 40 : s === 'slow' ? 140 : 80;
 }
 
 export function newSaveId(): string {

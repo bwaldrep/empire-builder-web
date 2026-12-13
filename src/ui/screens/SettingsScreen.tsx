@@ -1,4 +1,4 @@
-import type { AnimationSpeed } from '../../storage';
+import type { AiSpeed, AnimationSpeed } from '../../storage';
 import { useSettings } from '../settings';
 
 export function SettingsScreen({ onBack }: { onBack: () => void }) {
@@ -26,14 +26,27 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
         <label className="toggle-row">
           <span>
             Pass-the-phone screen
-            <small>Hide contracts between human players' turns.</small>
+            <small>In hot-seat games, hide contracts when play passes to a different human.</small>
           </span>
           <input type="checkbox" checked={s.handOffScreen} onChange={(e) => update({ handOffScreen: e.target.checked })} />
         </label>
         <div className="toggle-row">
           <span>
-            Animation speed
-            <small>Train movement and AI turn replay.</small>
+            AI turns
+            <small>Watch: ~0.4s per action with moves animated. Fast: ~0.1s. Instant: no replay.</small>
+          </span>
+        </div>
+        <div className="seg seg-wide" role="group" aria-label="AI turn speed">
+          {(['watch', 'fast', 'instant'] as AiSpeed[]).map((v) => (
+            <button key={v} className={s.aiSpeed === v ? 'on' : ''} onClick={() => update({ aiSpeed: v })}>
+              {v[0].toUpperCase() + v.slice(1)}
+            </button>
+          ))}
+        </div>
+        <div className="toggle-row">
+          <span>
+            Train animation
+            <small>Your own train's movement along its path.</small>
           </span>
         </div>
         <div className="seg seg-wide" role="group" aria-label="Animation speed">

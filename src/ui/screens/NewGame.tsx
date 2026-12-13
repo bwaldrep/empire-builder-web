@@ -1,41 +1,51 @@
 import { useState } from 'react';
-import type { PlayerKind } from '../../engine/types';
+import type { SeatSetup } from '../../storage';
 import { PALETTE, SHAPE_GLYPH } from '../palette';
+import { useSettings } from '../settings';
 
-export interface SeatConfig {
-  name: string;
-  color: string;
-  kind: PlayerKind;
-}
+export type SeatConfig = SeatSetup;
+
+export const DEFAULT_SETUP: SeatConfig[] = [
+  { name: 'You', color: PALETTE[0].color, kind: 'human' },
+  { name: 'Ada', color: PALETTE[1].color, kind: 'ai' },
+  { name: 'Bram', color: PALETTE[2].color, kind: 'ai' },
+];
 
 interface Props {
   onStart: (players: SeatConfig[], seed: number) => void;
   onBack: () => void;
 }
 
-const AI_NAMES = ['Ada', 'Bram', 'Cleo', 'Dov', 'Esme', 'Finn'];
+const AI_NAMES = ['Ada', 'Bram', 'Cleo', 'Dov', 'Esme', 'Finn', 'Gus'];
+
+function makeSeat(s: SeatConfig[]): SeatConfig {
+  const name = AI_NAMES.find((n) => !s.some((x) => x.name === n)) ?? `Player ${s.length + 1}`;
+  return { name, color: freeColor(s), kind: 'ai' };
+}
 
 function freeColor(seats: SeatConfig[]): string {
   return PALETTE.find((p) => !seats.some((s) => s.color === p.color))?.color ?? PALETTE[0].color;
 }
 
 export function NewGame({ onStart, onBack }: Props) {
-  const [seats, setSeats] = useState<SeatConfig[]>([
-    { name: 'Player 1', color: PALETTE[0].color, kind: 'human' },
-    { name: 'Ada', color: PALETTE[1].color, kind: 'ai' },
-  ]);
+  const [settings] = useSettings();
+  const [seats, setSeats] = useState<SeatConfig[]>(() =>
+    settings.lastSetup && settings.lastSetup.length >= 2 ? settings.lastSetup : DEFAULT_SETUP,
+  );
   const [seed, setSeed] = useState('');
   const [picker, setPicker] = useState<number | null>(null);
 
   const update = (i: number, patch: Partial<SeatConfig>) =>
     setSeats((s) => s.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
-  const add = () =>
+  const setCount = (n: number) => {
+    setPicker(null);
     setSeats((s) => {
-      if (s.length >= 6) return s;
-      const name = AI_NAMES.find((n) => !s.some((x) => x.name === n)) ?? `Player ${s.length + 1}`;
-      return [...s, { name, color: freeColor(s), kind: 'ai' }];
+      const next = s.slice(0, n);
+      while (next.length < n) next.push(makeSeat(next));
+      return next;
     });
+  };
 
   const names = seats.map((s) => s.name.trim());
   const problems: string[] = [];
@@ -62,7 +72,14 @@ export function NewGame({ onStart, onBack }: Props) {
         <h1>New game</h1>
       </header>
       <section className="page-body">
-        <h2 className="section-label">Players ({seats.length}/6)</h2>
+        <h2 className="section-label">Players</h2>
+        <div className="seg seg-wide seat-count" role="group" aria-label="Number of players">
+          {[2, 3, 4, 5, 6].map((n) => (
+            <button key={n} className={seats.length === n ? 'on' : ''} onClick={() => setCount(n)}>
+              {n}
+            </button>
+          ))}
+        </div>
         <ul className="seat-list">
           {seats.map((s, i) => {
             const pal = PALETTE.find((p) => p.color === s.color) ?? PALETTE[0];
@@ -131,22 +148,18 @@ export function NewGame({ onStart, onBack }: Props) {
             );
           })}
         </ul>
-        {seats.length < 6 && (
-          <button className="btn btn-dashed" onClick={add}>
-            + Add player
-          </button>
-        )}
-
-        <h2 className="section-label">Seed (optional)</h2>
-        <input
-          className="input"
-          inputMode="numeric"
-          placeholder="Random"
-          value={seed}
-          onChange={(e) => setSeed(e.target.value.replace(/[^\d]/g, ''))}
-          aria-label="Game seed"
-        />
-        <p className="hint">Same seed + same choices = same game. Seat order is shuffled by the seed.</p>
+        <details className="advanced">
+          <summary>Advanced: seed</summary>
+          <input
+            className="input"
+            inputMode="numeric"
+            placeholder="Random"
+            value={seed}
+            onChange={(e) => setSeed(e.target.value.replace(/[^\d]/g, ''))}
+            aria-label="Game seed"
+          />
+          <p className="hint">Same seed + same players = same game. Seat order is shuffled by the seed.</p>
+        </details>
         {problems.map((p) => (
           <p key={p} className="warn">
             {p}

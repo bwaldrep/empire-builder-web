@@ -5,12 +5,22 @@
 - Hot-seat for 2–6 humans, any mix with AI opponents.
 - All data stays on the device (IndexedDB). No server, no accounts, no analytics.
 
-## Stack
-- Vite + React 19 + TypeScript (strict). Vitest for tests.
-- `vite-plugin-pwa` for manifest + service worker (offline-first, auto-update).
-- `idb-keyval` for persistence.
-- Map rendered on a single `<canvas>` (thousands of dots and segments; SVG is too slow on phones),
-  with a lightweight DOM overlay for UI chrome.
+## Stack — zero third-party dependencies (hard rule)
+- **Runtime: no dependencies at all.** Plain TypeScript + DOM APIs; no React/UI framework.
+- **Dev: only `typescript`.** No bundler: `tsc` emits ES modules to `dist/`, browsers load them natively.
+- Tests: Node's built-in runner (`node --test`, runs `.ts` directly via type stripping) +
+  `node:assert/strict`. Types for those come from `src/types/node-shims.d.ts` (no @types/node).
+- Persistence: raw IndexedDB API (small promise wrapper in `src/storage`).
+- PWA: hand-written `public/manifest.webmanifest` + `src/sw.ts` (compiled with `tsconfig.sw.json`;
+  `scripts/build.ts` injects the precache list and version hash).
+- Map rendered on a single `<canvas>`; UI chrome is plain DOM built by small TS view functions.
+
+### Code conventions (required by the toolchain)
+- Relative imports use the `.ts` extension: `import { x } from './map.ts'` (tsc rewrites to `.js`).
+- `erasableSyntaxOnly`: no `enum`, no `namespace`, no constructor parameter properties.
+- Type-only imports use `import type`.
+- Generator/dev scripts are `.ts` run by `node file.ts`.
+- Commands: `npm test`, `npm run typecheck`, `npm run build`, `npm run dev` (http://localhost:5173).
 
 ## Layers (dependency direction: ui → ai → engine ← content)
 ```
@@ -36,7 +46,7 @@ src/
     bot.ts         `chooseActions(content, state, player): Action[]` for a whole turn
     worker.ts      Web Worker wrapper
   storage/   IndexedDB: saved games list, autosave after every action, settings
-  ui/        React screens and the canvas map renderer
+  ui/        DOM screens (plain TS) and the canvas map renderer
     screens/       Home, NewGame, Game, HandOff (hot-seat privacy), GameOver, Rules
     map/           MapCanvas (pan/pinch-zoom, hit-testing), draw layers
     panels/        Hand (contracts), Train/Loads, Build controls, Log
