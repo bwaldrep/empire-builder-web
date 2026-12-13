@@ -57,13 +57,13 @@ export const MAINLAND: LL[] = [
   // Pacific coast of Chile, south to north (shifted ~0.5° west north of Chiloé
   // so the strip between ocean and Andes is wide enough to build on)
   [-75.3, -51.0], [-75.5, -49.0], [-75.3, -47.8], [-75.6, -46.7], [-74.6, -45.8], [-73.8, -44.8],
-  [-72.9, -44.0], [-72.5, -43.0], [-72.6, -42.0], [-73.3, -41.6], [-74.2, -40.8], [-74.3, -39.6],
-  [-74.0, -38.4], [-74.1, -37.2], [-73.6, -36.6], [-73.1, -35.4], [-72.5, -34.2], [-72.15, -33.0],
-  [-72.0, -32.0], [-71.9, -30.5], [-71.7, -29.5], [-71.4, -28.0], [-71.2, -27.0], [-71.0, -25.5],
-  [-70.9, -24.0], [-70.8, -23.4], [-70.6, -22.0], [-70.6, -20.2], [-70.4, -18.5],
+  [-72.9, -44.0], [-72.5, -43.0], [-72.6, -42.0], [-73.3, -41.6], [-74.60, -40.8], [-74.70, -39.6],
+  [-74.40, -38.4], [-74.50, -37.2], [-74.00, -36.6], [-73.50, -35.4], [-72.90, -34.2], [-72.55, -33.0],
+  [-72.40, -32.0], [-72.30, -30.5], [-72.10, -29.5], [-71.80, -28.0], [-71.60, -27.0], [-71.40, -25.5],
+  [-71.30, -24.0], [-71.20, -23.4], [-71.00, -22.0], [-71.00, -20.2], [-70.80, -18.5],
   // Peru and Ecuador
-  [-71.4, -17.6], [-72.5, -16.8], [-74.0, -15.9], [-75.5, -14.8], [-76.3, -13.5], [-76.95, -12.3],
-  [-77.7, -11.0], [-78.5, -9.5], [-79.5, -7.6], [-80.0, -6.6], [-81.1, -6.0], [-81.3, -4.6],
+  [-72.30, -17.6], [-73.40, -16.8], [-74.90, -15.9], [-76.40, -14.8], [-77.20, -13.5], [-77.85, -12.3],
+  [-78.60, -11.0], [-79.40, -9.5], [-80.40, -7.6], [-80.90, -6.6], [-82.00, -6.0], [-82.20, -4.6],
   [-80.4, -3.4], [-80.1, -3.0], [-80.3, -2.6], [-80.95, -2.2], [-80.8, -1.0], [-80.1, 0.0],
   [-80.0, 0.8],
   // Pacific coast of Colombia
@@ -74,8 +74,8 @@ export const MAINLAND: LL[] = [
 export const ISLANDS: Record<string, LL[]> = {
   chiloe: [[-74.6, -41.75], [-73.6, -41.8], [-73.4, -42.6], [-73.6, -43.5], [-74.4, -43.5], [-74.75, -42.6]],
   fuego: [
-    [-68.5, -52.8], [-67.5, -53.4], [-66.4, -54.2], [-65.2, -54.7], [-66.5, -55.15], [-68.6, -55.25],
-    [-70.5, -55.15], [-71.6, -54.6], [-71.0, -54.0], [-70.3, -53.6], [-69.5, -53.0],
+    [-68.4, -52.6], [-67.4, -53.3], [-66.3, -54.1], [-64.9, -54.7], [-66.4, -55.3], [-68.6, -55.6],
+    [-70.8, -55.5], [-72.0, -54.7], [-71.4, -54.0], [-70.4, -53.5], [-69.4, -52.8],
   ],
 };
 
@@ -90,7 +90,7 @@ export const RANGES: RangeDesign[] = [
     name: 'Andes (main cordillera)', hillBand: 1.25, peaks: true,
     line: [
       [-76.8, 1.4, 0.7], [-77.6, 0.4, 0.8], [-78.4, -0.8, 0.8], [-78.9, -2.5, 0.75], [-79.2, -4.3, 0.65],
-      [-78.5, -6.5, 0.75], [-77.6, -8.8, 0.85], [-76.3, -11.0, 0.85], [-75.2, -12.6, 0.85],
+      [-78.5, -6.5, 0.75], [-77.3, -8.8, 0.85], [-75.9, -11.0, 0.85], [-74.9, -12.6, 0.85],
       [-73.6, -14.4, 0.8], [-71.6, -15.8, 0.8], [-69.9, -17.6, 0.75], [-68.9, -19.2, 0.75],
       [-68.3, -21.0, 0.75], [-67.8, -23.0, 0.85], [-68.3, -25.0, 0.95], [-68.8, -27.5, 1.0],
       [-69.7, -30.0, 1.0], [-70.0, -32.5, 1.0], [-70.2, -34.5, 0.95], [-70.8, -37.0, 0.85],
@@ -101,7 +101,7 @@ export const RANGES: RangeDesign[] = [
   {
     name: 'Andes (eastern cordillera)', hillBand: 1.2, peaks: true,
     line: [
-      [-75.9, -11.4, 0.6], [-75.0, -11.9, 0.7], [-73.3, -13.0, 0.75], [-71.5, -13.9, 0.75],
+      [-75.5, -11.5, 0.6], [-74.7, -12.0, 0.7], [-73.3, -13.0, 0.75], [-71.5, -13.9, 0.75],
       [-69.6, -14.9, 0.75], [-68.1, -16.1, 0.8], [-67.0, -17.6, 0.75], [-66.0, -19.3, 0.75],
       [-65.5, -21.3, 0.7], [-65.7, -23.5, 0.65], [-66.4, -25.5, 0.6], [-67.2, -27.0, 0.5],
     ],
@@ -158,7 +158,7 @@ export const MASSIFS: { name: string; at: LL; r: number }[] = [
 export const PASSES: { name: string; at: LL; r: number }[] = [
   { name: 'Quito basin', at: [-78.5, -0.2], r: 1.0 },
   { name: 'La Línea', at: [-75.5, 4.45], r: 0.9 },
-  { name: 'Ticlio', at: [-76.2, -11.6], r: 0.9 },
+  { name: 'Ticlio', at: [-75.9, -11.5], r: 0.9 },
   { name: 'Cusco valley', at: [-72.0, -13.5], r: 0.9 },
   { name: 'Chungará', at: [-69.2, -18.2], r: 0.9 },
   { name: 'Socompa', at: [-68.3, -24.4], r: 0.9 },
@@ -199,13 +199,13 @@ export const WATER: WaterDesign[] = [
   {
     id: 'orinoco', name: 'Orinoco', kind: 'river',
     line: [
-      [-64.2, 2.3], [-66.0, 3.0], [-67.7, 4.0], [-67.6, 5.2], [-67.5, 6.2], [-66.1, 7.7], [-64.5, 7.9],
+      [-64.2, 2.3], [-66.0, 3.0], [-67.7, 4.0], [-67.6, 5.2], [-67.5, 6.2], [-66.1, 7.2], [-64.5, 7.6],
       [-63.5, 8.15], [-62.6, 8.35], [-61.4, 8.5], [-60.3, 9.0],
     ],
   },
   {
     id: 'magdalena', name: 'Magdalena', kind: 'river',
-    line: [[-76.2, 1.9], [-75.3, 2.9], [-74.75, 5.2], [-73.85, 7.06], [-74.3, 8.9], [-74.8, 10.0], [-74.85, 11.4]],
+    line: [[-76.2, 1.9], [-75.5, 2.9], [-75.2, 5.2], [-74.3, 7.06], [-74.3, 8.9], [-74.8, 10.0], [-74.85, 11.4]],
   },
   {
     id: 'parana', name: 'Paraná', kind: 'river',
@@ -300,7 +300,7 @@ export const COUNTRY_POLYS: Record<string, LL[]> = {
 
 // ------------------------------------------------------------------ cities
 
-export interface CityDesign { id: string; name: string; kind: CityKind; ll: LL; country: string; supplies: string[] }
+export interface CityDesign { id: string; name: string; kind: CityKind; ll: LL; country: string; supplies: string[]; island?: string }
 
 export const CITIES: CityDesign[] = [
   // Capitals ("major cities"): 7-milepost clusters, supply at most one good.
@@ -348,9 +348,9 @@ export const CITIES: CityDesign[] = [
   { id: 'neuquen', name: 'Neuquén', kind: 'village', ll: [-68.06, -38.95], country: 'ar', supplies: ['oil'] },
   { id: 'comodoro', name: 'Comodoro Rivadavia', kind: 'village', ll: [-67.48, -45.86], country: 'ar', supplies: ['oil', 'wool'] },
   { id: 'puntaarenas', name: 'Punta Arenas', kind: 'village', ll: [-70.91, -53.16], country: 'cl', supplies: ['wool'] },
-  { id: 'ushuaia', name: 'Ushuaia', kind: 'village', ll: [-68.3, -54.8], country: 'ar', supplies: [] },
+  { id: 'ushuaia', name: 'Ushuaia', kind: 'village', ll: [-68.3, -54.8], country: 'ar', supplies: [], island: 'fuego' },
   { id: 'puertomontt', name: 'Puerto Montt', kind: 'village', ll: [-72.94, -41.47], country: 'cl', supplies: ['salmon'] },
-  { id: 'ancud', name: 'Ancud', kind: 'village', ll: [-73.83, -41.87], country: 'cl', supplies: ['salmon'] },
+  { id: 'ancud', name: 'Ancud', kind: 'village', ll: [-73.83, -41.87], country: 'cl', supplies: ['salmon'], island: 'chiloe' },
   { id: 'antofagasta', name: 'Antofagasta', kind: 'village', ll: [-70.4, -23.65], country: 'cl', supplies: ['copper', 'lithium'] },
   { id: 'iquique', name: 'Iquique', kind: 'village', ll: [-70.14, -20.21], country: 'cl', supplies: ['nitrates', 'fishmeal'] },
   { id: 'salta', name: 'Salta', kind: 'village', ll: [-65.41, -24.79], country: 'ar', supplies: ['lithium', 'wine'] },
@@ -362,15 +362,16 @@ export const CITIES: CityDesign[] = [
 ];
 
 // ------------------------------------------------------------------ ferries
-// Ends are city ids or [lon, lat] (snapped to the nearest land milepost of the
-// named country).
+// Ends are city ids ('capital@othercity' = the cluster milepost nearest that
+// city) or a point snapped to the nearest free land milepost (optionally on an island).
 
-export interface FerryDesign { id: string; name: string; ends: [string | LL, string | LL]; cost: number }
+export type FerryEnd = string | { at: LL; island?: string };
+export interface FerryDesign { id: string; name: string; ends: [FerryEnd, FerryEnd]; cost: number }
 export const FERRIES: FerryDesign[] = [
   { id: 'plata', name: 'Río de la Plata Ferry', ends: ['buenosaires@montevideo', 'montevideo'], cost: 8 },
   { id: 'amazonas', name: 'Amazon Mouth Ferry', ends: ['macapa', 'belem'], cost: 8 },
   { id: 'chacao', name: 'Chacao Channel Ferry', ends: ['puertomontt', 'ancud'], cost: 6 },
-  { id: 'magallanes', name: 'Strait of Magellan Ferry', ends: ['puntaarenas', [-70.2, -53.4]], cost: 6 },
+  { id: 'magallanes', name: 'Strait of Magellan Ferry', ends: ['puntaarenas', { at: [-70.2, -53.4], island: 'fuego' }], cost: 6 },
 ];
 
 // ------------------------------------------------------------------ regions (event targets)

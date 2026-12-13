@@ -173,6 +173,7 @@ export function buildSouthAmerica(): {
     cands.sort((a, b) => a[0] - b[0] || id(...a[1]) - id(...b[1]));
     const ok = (c: number, r: number): boolean => {
       if (!land(c, r) || grid[r][c] === 'P') return false;
+      if (island[id(c, r)] !== (city.island ?? null)) return false;
       if (countryGrid[r][c] !== charOf.get(city.country)) return false;
       if (clusterCells.has(id(c, r))) return false;
       for (const o of placed) {
@@ -221,8 +222,9 @@ export function buildSouthAmerica(): {
       }
       let best: Cell | null = null, bd = Infinity;
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+        if (island[id(c, r)] !== (e.island ?? null)) continue;
         if (!land(c, r) || grid[r][c] === 'P' || cities.some((x) => x.at[0] === c && x.at[1] === r) || clusterCells.has(id(c, r))) continue;
-        const d = physDist(pos(c, r), P(e));
+        const d = physDist(pos(c, r), P(e.at));
         if (d < bd) { bd = d; best = [c, r]; }
       }
       return best;
