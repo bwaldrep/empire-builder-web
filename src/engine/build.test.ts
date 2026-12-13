@@ -2,8 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { C, act, fail, giveTrack, newGame, playGame, resetTurn } from './__fixtures__/helpers.ts';
 import { id, threePlayers, twoPlayers } from './__fixtures__/tiny.ts';
-import { buildCost, checkBuildPath, connectedCapitals, edgeKey, findPath, legalUpgrades } from './index.ts';
-import type { GameState } from './types.ts';
+import { buildCost, checkBuildPath, connectedCapitals, edgeKey, findPath, legalUpgrades, reachable, terrainAt } from './index.ts';
+import type { GameContent, GameState } from './types.ts';
 
 const p0 = (s: GameState) => s.turn.player;
 
@@ -37,6 +37,36 @@ describe('build costs', () => {
     giveTrack(t, P, [id(2, 3), id(2, 4)]);
     assert.equal(buildCost(C, t, P, id(2, 2), id(2, 3)), 0);
     assert.equal(buildCost(C, t, P, id(2, 3), id(2, 4)), 0);
+  });
+});
+
+describe('jungle terrain', () => {
+  // Variant of the tiny map with jungle ('j') at (2,4) and (3,3).
+  const put = (row: string, c: number) => row.slice(0, c) + 'j' + row.slice(c + 1);
+  const grid = C.map.terrainGrid.map((row, r) => (r === 2 ? put(row, 4) : r === 3 ? put(row, 3) : row));
+  const J: GameContent = { ...C, map: { ...C.map, terrainGrid: grid } };
+  it('parses the j grid char', () => {
+    assert.equal(terrainAt(J.map, id(2, 4)), 'jungle');
+    assert.equal(terrainAt(J.map, id(2, 3)), 'capital');
+  });
+  it('costs rules.terrainCost.jungle (3) to build into', () => {
+    assert.equal(J.rules.terrainCost.jungle, 3);
+    const s = playGame();
+    assert.equal(buildCost(J, s, 0, id(2, 3), id(2, 4)), 3);
+    const t = structuredClone(s);
+    giveTrack(t, 0, [id(2, 3), id(2, 4)]);
+    assert.equal(buildCost(J, t, 0, id(2, 4), id(3, 3)), 3);
+    // leaving jungle into plain costs the plain price
+    giveTrack(t, 0, [id(2, 4), id(3, 3)]);
+    assert.equal(buildCost(J, t, 0, id(3, 3), id(4, 3)), 1);
+  });
+  it('does not slow movement', () => {
+    const s = structuredClone(playGame());
+    giveTrack(s, 0, [id(2, 3), id(2, 4), id(3, 3)]);
+    s.players[0].position = id(2, 3);
+    const r = reachable(J, s, 0);
+    assert.equal(r.get(id(2, 4))?.cost, 1);
+    assert.equal(r.get(id(3, 3))?.cost, 2);
   });
 });
 

@@ -29,6 +29,9 @@ export const TUNE = {
   buildTurnFactor: 0.6,
   /** Discard the hand when the best plan scores below this (ƒM per turn). */
   discardScore: 1.2,
+  /** Cash to keep after the first / second train upgrade. */
+  upgradeKeepFirst: 45,
+  upgradeKeepSecond: 70,
   /** Candidate counts. */
   topPairs: 9,
   topTriples: 6,

@@ -17,6 +17,7 @@ export const rules: RulesConfig = {
     plain: 1,
     hills: 2,
     peaks: 5,
+    jungle: 3,
     village: 3,
     town: 3,
     capital: 5,

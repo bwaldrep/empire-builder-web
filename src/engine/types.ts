@@ -22,6 +22,7 @@ export type Terrain =
   | 'plain'
   | 'hills'
   | 'peaks'
+  | 'jungle' // dense forest: costly to build into, movement unaffected
   | 'village'
   | 'town'
   | 'capital';
@@ -75,7 +76,7 @@ export interface MapDef {
   rows: number;
   /**
    * One string per row, one char per column:
-   * ' ' none/sea, '.' plain, 'h' hills, 'P' peaks.
+   * ' ' none/sea, '.' plain, 'h' hills, 'P' peaks, 'j' jungle.
    * City mileposts are overridden from `cities` (village/town/capital).
    */
   terrainGrid: string[];

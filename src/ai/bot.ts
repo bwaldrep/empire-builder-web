@@ -366,8 +366,9 @@ class TurnRunner {
     if (!needCaps && p.cash >= rules.winCash * 0.7) return null;
     if (plan && plan.build > 4) return null;
     const pick = (legal.includes('fast') ? 'fast' : legal.includes('express') ? 'express' : legal[0]) as TrainType;
-    const floor = p.train === 'freight' ? 45 : 70;
-    if (p.cash - rules.upgradeCost < floor - rules.upgradeCost + 20) return null;
+    // Cash we want left after paying for the upgrade.
+    const keep = p.train === 'freight' ? TUNE.upgradeKeepFirst : TUNE.upgradeKeepSecond;
+    if (p.cash - rules.upgradeCost < keep) return null;
     if (needCaps && p.cash >= rules.winCash * 0.5 && pick !== 'fast') return null;
     return pick;
   }

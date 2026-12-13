@@ -108,7 +108,7 @@ export const tinyRules: RulesConfig = {
   handSize: 3,
   winCash: 250,
   winCapitals: 2,
-  terrainCost: { plain: 1, hills: 2, peaks: 5, village: 3, town: 3, capital: 5 },
+  terrainCost: { plain: 1, hills: 2, peaks: 5, jungle: 3, village: 3, town: 3, capital: 5 },
   riverCost: 2,
   lakeCost: 3,
   ferryMaxOwners: 2,

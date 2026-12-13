@@ -1,8 +1,39 @@
-// AI-vs-AI simulation on Meridia.  Usage: node scripts/sim.ts [games=10] [players=2] [roundCap=300] [seed0=1]
+// AI-vs-AI simulation.
+// Usage: node scripts/sim.ts [games=10] [players=2] [roundCap=300] [seed0=1] [contentId]
+// Env overrides for balance experiments (content files are not touched):
+//   WIN_CASH=300  PAYOUT_MULT=1.2  SIM_VERBOSE=1  AI_TUNE='{"buildCharge":0.6}'
 // Prints one line per game and aggregate stats. Not type-checked (Node globals).
+import { existsSync } from 'node:fs';
 import { applyAction, connectedCapitals, createGame } from '../src/engine/index.ts';
 import { meridia } from '../src/content/index.ts';
 import { chooseTurn } from '../src/ai/bot.ts';
+import { TUNE } from '../src/ai/planner.ts';
+
+// AI_TUNE='{"buildCharge":0.6}' overrides strategy constants for experiments.
+if (process.env.AI_TUNE) Object.assign(TUNE, JSON.parse(process.env.AI_TUNE));
+
+let base = meridia;
+const registryPath = new URL('../src/content/registry.ts', import.meta.url);
+let registry = null;
+if (existsSync(registryPath)) registry = await import(registryPath.href);
+const contentId = process.argv[6] ?? registry?.defaultContentId ?? meridia.map.id;
+if (registry?.getContent) base = registry.getContent(contentId) ?? (contentId === meridia.map.id ? meridia : null);
+else if (contentId !== meridia.map.id) base = null;
+if (!base) {
+  console.error(`Unknown content id "${contentId}"`);
+  process.exit(1);
+}
+const winCash = process.env.WIN_CASH ? Number(process.env.WIN_CASH) : base.rules.winCash;
+const mult = process.env.PAYOUT_MULT ? Number(process.env.PAYOUT_MULT) : 1;
+const content =
+  winCash === base.rules.winCash && mult === 1
+    ? base
+    : {
+        ...base,
+        rules: { ...base.rules, winCash },
+        contracts: base.contracts.map((c) => ({ ...c, demands: c.demands.map((d) => ({ ...d, payout: Math.round(d.payout * mult) })) })),
+      };
+console.log(`content ${contentId}, winCash ${winCash}, payout x${mult}`);
 
 const games = Number(process.argv[2] ?? 10);
 const nPlayers = Number(process.argv[3] ?? 2);
@@ -14,7 +45,7 @@ const colors = ['#c33', '#33c', '#3a3', '#c90', '#909', '#099'];
 
 function playGame(seed) {
   const players = Array.from({ length: nPlayers }, (_, i) => ({ name: `AI${i + 1}`, color: colors[i], kind: 'ai' }));
-  let s = createGame(meridia, { seed, players });
+  let s = createGame(content, { seed, players });
   const stats = players.map(() => ({ deliveries: 0, discards: 0, stalls: 0, turns: 0, ms: 0, maxMs: 0, upgrades: 0, payout: 0 }));
   let illegal = 0;
   let playerTurns = 0;
@@ -22,7 +53,7 @@ function playGame(seed) {
   while (s.phase !== 'gameOver' && playerTurns < maxTurns) {
     const p = s.turn.player;
     const t0 = performance.now();
-    const actions = chooseTurn(meridia, s, p);
+    const actions = chooseTurn(content, s, p);
     const dt = performance.now() - t0;
     const st = stats[p];
     st.turns++;
@@ -35,11 +66,11 @@ function playGame(seed) {
       console.log(`  !! seed ${seed} turn ${s.turn.number}: bad action list`, JSON.stringify(actions));
     }
     for (const a of actions) {
-      const r = applyAction(meridia, s, a);
+      const r = applyAction(content, s, a);
       if (!r.ok) {
         illegal++;
         console.log(`  !! seed ${seed} turn ${s.turn.number} P${p}: illegal ${a.type}: ${r.error}`);
-        const e = applyAction(meridia, s, { type: 'endTurn', player: p });
+        const e = applyAction(content, s, { type: 'endTurn', player: p });
         if (e.ok) s = e.state;
         break;
       }
@@ -74,7 +105,7 @@ for (let g = 0; g < games; g++) {
   results.push(r);
   const parts = r.s.players.map((pl, i) => {
     const st = r.stats[i];
-    const caps = connectedCapitals(meridia, r.s, i).length;
+    const caps = connectedCapitals(content, r.s, i).length;
     return `${pl.name}: ƒ${pl.cash} caps ${caps} del ${st.deliveries} disc ${st.discards} stall ${st.stalls} ${pl.train} ${(st.ms / st.turns).toFixed(1)}ms(max ${st.maxMs.toFixed(0)})`;
   });
   console.log(`seed ${seed}: ${r.finished ? `winner ${r.s.players[r.s.winner].name}` : 'NO WINNER'} rounds ${r.rounds}${r.illegal ? ` ILLEGAL ${r.illegal}` : ''}\n   ${parts.join('\n   ')}`);

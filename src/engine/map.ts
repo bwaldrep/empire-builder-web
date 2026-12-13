@@ -140,6 +140,8 @@ function charTerrain(ch: string | undefined): Terrain {
       return 'hills';
     case 'P':
       return 'peaks';
+    case 'j':
+      return 'jungle';
     default:
       return 'plain';
   }
