@@ -14,6 +14,8 @@ export interface SaveMeta {
   updatedAt: number;
   turn: number;
   phase: Phase;
+  /** Content pack id (state.contentId); absent on saves made before map choice existed. */
+  contentId?: string;
 }
 
 export interface SaveRecord {
@@ -41,6 +43,8 @@ export interface Settings {
   aiSpeed: AiSpeed;
   /** Last player setup used on the New Game screen (one-tap rematch). */
   lastSetup: SeatSetup[] | null;
+  /** Last map (content pack id) chosen on the New Game screen; null = default map. */
+  lastContentId: string | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -49,6 +53,7 @@ export const DEFAULT_SETTINGS: Settings = {
   handOffScreen: true,
   aiSpeed: 'watch',
   lastSetup: null,
+  lastContentId: null,
 };
 
 /** Per-action replay delay and per-milepost animation for AI turns. */
@@ -83,6 +88,7 @@ function metaFor(id: string, state: GameState, name?: string, prev?: SaveMeta): 
     updatedAt: Date.now(),
     turn: state.turn.number,
     phase: state.phase,
+    contentId: state.contentId,
   };
 }
 

@@ -1,3 +1,4 @@
+import { contentPackList, defaultContentId, getContent } from '../../content/registry.ts';
 import type { SeatSetup } from '../../storage/index.ts';
 import { pageHead } from '../components/common.ts';
 import { h, mount } from '../dom.ts';
@@ -27,6 +28,31 @@ export function newGameScreen(root: HTMLElement, nav: Nav): () => void {
   let seats: SeatSetup[] = (last && last.length >= 2 ? last : DEFAULT_SETUP).map((s) => ({ ...s }));
   let picker: number | null = null;
   let seed = '';
+  const lastMap = getSettings().lastContentId;
+  let mapId = lastMap && getContent(lastMap) ? lastMap : defaultContentId;
+
+  const mapList = h('div', { class: 'map-list', role: 'radiogroup', 'aria-label': 'Map' });
+  const renderMaps = () =>
+    mount(
+      mapList,
+      contentPackList.map((p) =>
+        h(
+          'button',
+          {
+            class: `map-choice${p.id === mapId ? ' on' : ''}`,
+            role: 'radio',
+            'aria-checked': p.id === mapId ? 'true' : 'false',
+            onclick: () => {
+              mapId = p.id;
+              renderMaps();
+            },
+          },
+          h('span', { class: 'map-name' }, p.name, p.id === defaultContentId ? h('span', { class: 'map-tag' }, 'Default') : null),
+          h('span', { class: 'map-desc' }, p.description),
+        ),
+      ),
+    );
+  renderMaps();
 
   const countSeg = h('div', { class: 'seg seg-wide seat-count', role: 'group', 'aria-label': 'Number of players' });
   const list = h('ul', { class: 'seat-list' });
@@ -157,6 +183,7 @@ export function newGameScreen(root: HTMLElement, nav: Nav): () => void {
     nav.startGame(
       seats.map((x) => ({ ...x, name: x.name.trim() })),
       Number.isFinite(parsed) ? parsed >>> 0 : undefined,
+      mapId,
     );
   });
 
@@ -170,6 +197,8 @@ export function newGameScreen(root: HTMLElement, nav: Nav): () => void {
       h(
         'section',
         { class: 'page-body' },
+        h('h2', { class: 'section-label' }, 'Map'),
+        mapList,
         h('h2', { class: 'section-label' }, 'Players'),
         countSeg,
         list,

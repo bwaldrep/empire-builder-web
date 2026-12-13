@@ -34,7 +34,9 @@ src/
     cards.ts       deck, drawing, events resolution
     index.ts       createGame, applyAction, public helpers
     *.test.ts
-  content/   original game data (Meridia continent, goods, contracts, events, config)
+  content/   original game data (content packs, goods, contracts, events, config)
+    registry.ts    contentPacks, defaultContentId ('south-america'), getContent(id), contentPackList
+    south-america/ default pack (generated map + contracts, goods, events, atlas); see CONTENT.md
     config.ts      RulesConfig
     map.ts         MapDef for Meridia
     goods.ts       GoodDef[]

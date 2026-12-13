@@ -8,7 +8,8 @@ export interface Nav {
   rules(): void;
   settings(): void;
   openGame(id: string): void;
-  startGame(players: SeatSetup[], seed?: number): void;
+  /** Start a new game; `contentId` picks the map (default: last used, else the default map). */
+  startGame(players: SeatSetup[], seed?: number, contentId?: string): void;
 }
 
 /** A screen renders into `root` and returns a cleanup function. */

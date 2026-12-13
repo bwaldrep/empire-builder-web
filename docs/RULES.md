@@ -2,12 +2,13 @@
 
 An original "crayon rails" game: build track across a continent, fulfil delivery
 contracts, upgrade your locomotive, and be first to link the great cities and
-amass a fortune. All map, city, goods and card content is original to this
-project. Every number below lives in `src/content/config.ts`, so it can be tuned
+amass a fortune. Map layouts, city selections, goods lists, payouts and cards are
+original to this project (South America uses real geography, city names and products). Every number below lives in `src/content/config.ts`, so it can be tuned
 without code changes.
 
 ## 1. Components (digital)
-- **Map**: a triangular lattice of *mileposts* (dots) on the fictional continent of
+- **Map**: a triangular lattice of *mileposts* (dots) on a continent chosen at
+  New Game: **South America** (default, real geography) or the fictional
   **Meridia**. Each milepost has a terrain type. Track is built along the edges
   between adjacent mileposts (6 neighbours).
 - **Cities**: *Capitals* (major, 7-milepost cluster), *Towns* (medium), *Villages* (small).
@@ -27,6 +28,7 @@ without code changes.
 |---|---|
 | Plain | 1 |
 | Hills | 2 |
+| Jungle | 3 (movement unaffected) |
 | Peaks | 5 |
 | Village / Town | 3 |
 | Capital (entering the cluster from outside) | 5 |

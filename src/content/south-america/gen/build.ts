@@ -1,7 +1,7 @@
 // Rasterises the South America design (gen/design.ts) onto the milepost lattice
 // and checks the design invariants. Deterministic; no I/O.
 import type { CityKind } from '../../../engine/types.ts';
-import { neighbours, pos, hexDist, pointInPoly, distToPolyline, physDist, crossesPolyline, hash2, ROW_H } from '../../gen/lattice.ts';
+import { neighbours, pos, hexDist, pointInPoly, physDist, crossesPolyline, hash2, ROW_H } from '../../gen/lattice.ts';
 import type { Cell, Pt } from '../../gen/lattice.ts';
 import {
   ALTIPLANO, ANDES_BAND, CITIES, COLS, COUNTRIES, COUNTRY_POLYS, FEATURES, FERRIES, HILLS, ISLANDS, JUNGLE,
@@ -95,10 +95,13 @@ export function buildTerrain(): { grid: Grid; island: (string | null)[] } {
     if (grid[r][c] !== ' ' && landN <= 1) grid[r][c] = ' ';
     else if (grid[r][c] === ' ' && landN === 6 && !ns.some(([x, y]) => island[id(x, y)])) grid[r][c] = '.';
   }
-  // moat: islands are never lattice-adjacent to the mainland
+  // moat: islands are never lattice-adjacent to the mainland (the island gives way)
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    if (grid[r][c] === ' ' || island[id(c, r)]) continue;
-    if (neighbours(c, r, COLS, ROWS).some(([x, y]) => island[id(x, y)] && grid[y][x] !== ' ')) grid[r][c] = ' ';
+    if (grid[r][c] === ' ' || !island[id(c, r)]) continue;
+    if (neighbours(c, r, COLS, ROWS).some(([x, y]) => !island[id(x, y)] && grid[y][x] !== ' ')) {
+      grid[r][c] = ' ';
+      island[id(c, r)] = null;
+    }
   }
   return { grid, island };
 }
@@ -129,7 +132,8 @@ export function buildRegions(grid: Grid): Grid {
     if (ch === ' ') return ' ';
     const p = pos(c, r);
     const lat = 12.6 - (r - 0.9) / 0.792;
-    if (lat > -43 && andes.some((rg) => rangeDist(p, rg.line).d < ANDES_BAND + rangeDist(p, rg.line).w)) return lat > -14.5 ? 'N' : 'S';
+    const inAndes = andes.some((rg, i) => (i < 2 || lat < 7.6) && rangeDist(p, rg.line).d < ANDES_BAND + rangeDist(p, rg.line).w);
+    if (lat > -43 && inAndes) return lat > -14.5 ? 'N' : 'S';
     let best = '', bd = Infinity;
     for (const reg of REGIONS) for (const s of reg.seeds) {
       const d = physDist(p, P(s));
@@ -172,7 +176,7 @@ export function buildSouthAmerica(): {
     }
     cands.sort((a, b) => a[0] - b[0] || id(...a[1]) - id(...b[1]));
     const ok = (c: number, r: number): boolean => {
-      if (!land(c, r) || grid[r][c] === 'P') return false;
+      if (!land(c, r) || (grid[r][c] === 'P' && city.kind !== 'capital')) return false;
       if (island[id(c, r)] !== (city.island ?? null)) return false;
       if (countryGrid[r][c] !== charOf.get(city.country)) return false;
       if (clusterCells.has(id(c, r))) return false;
@@ -242,10 +246,8 @@ export function buildSouthAmerica(): {
     for (const [a, b] of latticeEdges()) {
       if (!land(...a) || !land(...b)) continue;
       if (!crossesPolyline(pos(...a), pos(...b), line)) continue;
-      if (clusterCells.has(id(...a)) && clusterCells.has(id(...b))) {
-        problems.push(`${w.id} crosses inside a capital at (${a})`);
-        continue;
-      }
+      // Inside a capital cluster track is pre-built and free: no crossing there.
+      if (clusterCells.has(id(...a)) && clusterCells.has(id(...b))) continue;
       edges.push([a, b]);
     }
     if (edges.length === 0) problems.push(`${w.id} crosses nothing`);

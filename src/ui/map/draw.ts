@@ -5,7 +5,7 @@
  */
 import type { GameContent, GameState, MilepostId } from '../../engine/types.ts';
 import { paletteFor, traceShape } from '../palette.ts';
-import { type MapModel, S } from './geometry.ts';
+import { type MapLabel, type MapModel, S } from './geometry.ts';
 
 export interface Camera {
   /** CSS px per world unit. */
@@ -51,6 +51,12 @@ export const COLORS = {
   dot: 'rgba(240,236,222,0.55)',
   hills: '#cdb48a',
   peaks: '#f4f1e8',
+  jungle: '#8fd17e',
+  jungleTint: 'rgba(76,150,84,0.30)',
+  peakTint: 'rgba(236,226,206,0.10)',
+  border: 'rgba(244,241,232,0.5)',
+  countryLabel: 'rgba(244,241,232,0.62)',
+  featureLabel: '#b9d9c9',
   river: '#5fa6d6',
   lake: '#7cc0e6',
   ferry: '#a9d6f5',
@@ -96,6 +102,19 @@ function landLayer(m: MapModel): HTMLCanvasElement {
     g.arc(m.xs[id], m.ys[id], S * 0.72, 0, Math.PI * 2);
   }
   g.fill();
+  // relief tints so the big landforms read at whole-map zoom (jungle green, mountain pale)
+  const tint = (t: string, fill: string) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    for (let id = 0; id < m.count; id++) {
+      if (m.terrain[id] !== t) continue;
+      g.moveTo(m.xs[id] + S * 0.62, m.ys[id]);
+      g.arc(m.xs[id], m.ys[id], S * 0.62, 0, Math.PI * 2);
+    }
+    g.fill();
+  };
+  tint('jungle', COLORS.jungleTint);
+  tint('peaks', COLORS.peakTint);
   // chalk grain (deterministic)
   let seed = 1234567;
   const rnd = () => {
@@ -236,6 +255,41 @@ export function drawMap(
     ctx.stroke();
   }
 
+  // country borders: the shared side of the two mileposts' hexagonal cells
+  if (m.countryLabels.length) {
+    const half = S / (2 * Math.sqrt(3));
+    ctx.strokeStyle = COLORS.border;
+    ctx.lineWidth = Math.max(1 * px, S * 0.06);
+    ctx.lineCap = 'butt';
+    ctx.setLineDash([S * 0.2, S * 0.14]);
+    ctx.beginPath();
+    for (let a = 0; a < m.count; a++) {
+      const ca = m.country[a];
+      if (ca === null || !vis(a)) continue;
+      const r = Math.floor(a / m.cols);
+      const c = a % m.cols;
+      // forward neighbours only (east, south-west, south-east): each edge once
+      const left = r & 1 ? c : c - 1;
+      for (const [nr, nc] of [[r, c + 1], [r + 1, left], [r + 1, left + 1]] as const) {
+        if (nr >= m.rows || nc < 0 || nc >= m.cols) continue;
+        const b = nr * m.cols + nc;
+        const cb = m.country[b];
+        if (cb === null || cb === ca) continue;
+        const mx = (m.xs[a] + m.xs[b]) / 2;
+        const my = (m.ys[a] + m.ys[b]) / 2;
+        const dx = m.xs[b] - m.xs[a];
+        const dy = m.ys[b] - m.ys[a];
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = (-dy / len) * half;
+        const ny = (dx / len) * half;
+        ctx.moveTo(mx - nx, my - ny);
+        ctx.lineTo(mx + nx, my + ny);
+      }
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
   // ferries
   ctx.strokeStyle = COLORS.ferry;
   ctx.lineWidth = Math.max(1.5 * px, S * 0.14);
@@ -286,6 +340,27 @@ export function drawMap(
     ctx.lineTo(x + ps, y + ps * 0.7);
   }
   ctx.stroke();
+
+  // jungle: a small tree (trunk + round canopy), distinct in shape from dots and chevrons
+  const js = hs * 0.95;
+  ctx.strokeStyle = COLORS.jungle;
+  ctx.fillStyle = COLORS.jungle;
+  ctx.lineWidth = Math.max(1 * px, js * 0.3);
+  ctx.beginPath();
+  for (let id = 0; id < m.count; id++) {
+    if (m.terrain[id] !== 'jungle' || !vis(id)) continue;
+    ctx.moveTo(m.xs[id], m.ys[id] + js * 0.75);
+    ctx.lineTo(m.xs[id], m.ys[id] - js * 0.1);
+  }
+  ctx.stroke();
+  ctx.beginPath();
+  for (let id = 0; id < m.count; id++) {
+    if (m.terrain[id] !== 'jungle' || !vis(id)) continue;
+    const r = js * 0.5;
+    ctx.moveTo(m.xs[id] + r, m.ys[id] - js * 0.35);
+    ctx.arc(m.xs[id], m.ys[id] - js * 0.35, r, 0, Math.PI * 2);
+  }
+  ctx.fill();
 
   // player track
   const tw = Math.max(2.6 * px, S * 0.3);
@@ -440,23 +515,91 @@ export function drawMap(
   const sx = (id: number) => m.xs[id] * scale + tx;
   const sy = (id: number) => m.ys[id] * scale + ty;
 
-  // labels
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  ctx.lineJoin = 'round';
-  for (const city of content.map.cities) {
+  // city labels: placed first (capitals, then towns, then villages) so geography
+  // labels can avoid them; a label that collides tries above its marker, then is dropped
+  // (capitals are never dropped).
+  type Box = { x0: number; y0: number; x1: number; y1: number };
+  const boxes: Box[] = [];
+  const hits = (b: Box) => boxes.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+  const cityLabels: { text: string; x: number; y: number; font: string; fill: string }[] = [];
+  const rank = { capital: 0, town: 1, village: 2 } as const;
+  const ordered = [...content.map.cities].sort((a, b) => rank[a.kind] - rank[b.kind]);
+  for (const city of ordered) {
     const minSpacing = city.kind === 'capital' ? 3.5 : city.kind === 'town' ? 11 : 19;
     if (spacing < minSpacing || !vis(city.milepost)) continue;
     const size = city.kind === 'capital' ? 13 : city.kind === 'town' ? 11.5 : 10.5;
-    ctx.font = `${city.kind === 'capital' ? 700 : 600} ${size}px system-ui, sans-serif`;
+    const font = `${city.kind === 'capital' ? 700 : 600} ${size}px system-ui, sans-serif`;
+    ctx.font = font;
     const text = city.kind === 'capital' ? city.name.toUpperCase() : city.name;
+    const w = ctx.measureText(text).width + 4;
     const x = sx(city.milepost);
-    const y = sy(city.milepost) + (city.kind === 'capital' ? S * 1.35 * scale + 2 : cr * scale + 3);
-    ctx.strokeStyle = 'rgba(16,22,20,0.85)';
-    ctx.lineWidth = 3.5;
+    const off = city.kind === 'capital' ? S * 1.35 * scale + 2 : cr * scale + 3;
+    const below = sy(city.milepost) + off;
+    const above = sy(city.milepost) - off - size - 2;
+    const box = (lx: number, y: number): Box => ({ x0: lx - w / 2, y0: y, x1: lx + w / 2, y1: y + size + 2 });
+    // below, then beside (right, left), then above the marker
+    const mid = sy(city.milepost) - size / 2 - 1;
+    const tries: [number, number][] = [[x, below], [x + off + w / 2, mid], [x - off - w / 2, mid], [x, above]];
+    const pick = tries.find(([lx, ly]) => !hits(box(lx, ly)));
+    if (!pick && city.kind !== 'capital') continue;
+    const [lx, ly] = pick ?? tries[0];
+    boxes.push(box(lx, ly));
+    cityLabels.push({ text, x: lx, y: ly, font, fill: city.kind === 'capital' ? '#ffe7a8' : COLORS.label });
+  }
+
+  // geography labels (drawn under city labels): countries when zoomed out, features when zoomed in
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  const onScreen = (x: number, y: number) => x > -80 && x < cssW + 80 && y > -20 && y < cssH + 20;
+  // try the anchor, then nudged below/above it; drop the label if all collide
+  // try the anchor, then a small nudge, then the label's alternative anchors (inside the same area)
+  const geo = (text: string, l: MapLabel, h: number, fill: string, halo: string) => {
+    const w = ctx.measureText(text).width;
+    let b: Box | null = null;
+    let x = 0;
+    let y = 0;
+    const tries: [number, number][] = [[l.x, 0], [l.x, h * 1.1], [l.x, -h * 1.1]].map(([wx, dy]) => [wx * scale + tx, l.y * scale + ty + dy]);
+    for (const a of l.alts ?? []) tries.push([a.x * scale + tx, a.y * scale + ty]);
+    for (const [cx, cy] of tries) {
+      const c = { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 };
+      if (onScreen(cx, cy) && !hits(c)) { b = c; x = cx; y = cy; break; }
+    }
+    if (!b) return;
+    boxes.push(b);
+    ctx.strokeStyle = halo;
+    ctx.lineWidth = 3;
     ctx.strokeText(text, x, y);
-    ctx.fillStyle = city.kind === 'capital' ? '#ffe7a8' : COLORS.label;
+    ctx.fillStyle = fill;
     ctx.fillText(text, x, y);
+  };
+  if (spacing < 30) {
+    const fs = Math.max(9, Math.min(15, spacing * 1.05));
+    ctx.font = `600 ${fs}px system-ui, sans-serif`;
+    for (const l of m.countryLabels) {
+      // small countries only once there is room for them
+      if (l.size * spacing * spacing < 1400) continue;
+      geo(l.text.toUpperCase().split('').join('\u200a'), l, fs, COLORS.countryLabel, 'rgba(16,22,20,0.55)');
+    }
+  }
+  if (spacing >= 13 && spacing < 70) {
+    const fs = Math.min(14, 9 + spacing * 0.12);
+    ctx.font = `italic 500 ${fs}px system-ui, sans-serif`;
+    for (const l of m.featureLabels) {
+      geo(l.text, l, fs, COLORS.featureLabel, 'rgba(16,22,20,0.7)');
+    }
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(16,22,20,0.85)';
+  ctx.lineWidth = 3.5;
+  for (const l of cityLabels) {
+    ctx.font = l.font;
+    ctx.strokeText(l.text, l.x, l.y);
+    ctx.fillStyle = l.fill;
+    ctx.fillText(l.text, l.x, l.y);
   }
 
   // selected milepost

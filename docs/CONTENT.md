@@ -1,4 +1,195 @@
-# Meridia — content guide
+# Content guide
+
+The game ships several *content packs* (map + goods + contracts + events + rules).
+They are listed in `src/content/registry.ts`:
+
+| Id | Name | Folder | Notes |
+|---|---|---|---|
+| `south-america` | South America | `src/content/south-america/` | **default**; real geography, educational atlas data |
+| `meridia` | Meridia | `src/content/` (top level) | invented continent |
+
+`GameState.contentId` stores the pack id (`content.map.id`); the UI resolves it with
+`getContent(id)` and the New Game screen offers a map picker (the last choice is
+remembered in settings). `content.test.ts` validates **every** registered pack; a new pack
+only needs to be added to `contentPacks`.
+
+Both packs share `config.ts` (rules) and the payout formula in `gen/contracts.ts`.
+Terrain characters: `.` plain, `h` hills, `P` peaks, `j` jungle (build cost 3,
+movement unaffected), space = sea.
+
+# South America
+
+Real geography, real city names and real regional products are facts. The lattice
+layout, which cities are on the board, the goods list, payouts and event cards are
+designed for this project. They are not copied from any published game.
+
+## Files (`src/content/south-america/`)
+
+| File | What | How it is made |
+|---|---|---|
+| `gen/design.ts` | lat/lon design data: coastline, islands, ranges, passes, jungle, rivers, lakes, country borders, cities, ferries, region seeds, feature labels | hand-written |
+| `gen/build.ts` | rasteriser: design → terrain grid, water crossings, ferries, countries, regions | code |
+| `gen/generate.ts` | writes `map.ts` and `contracts.ts`; `--preview` prints the ASCII grids and stats | `node src/content/south-america/gen/generate.ts` |
+| `map.ts` | `MapDef` (incl. `countries`, `countryGrid`, `features`, `CityDef.country`) | **generated** |
+| `contracts.ts` | 120 contract cards, ids 1–120 (seed `0x73616d65`) | **generated** (shared `gen/contracts.ts` formula) |
+| `goods.ts` | 26 goods | hand-written |
+| `events.ts` | 27 event cards, ids 1001–1027, each tied to a real phenomenon (`realWorld`) | hand-written |
+| `atlas.ts` | 139 atlas entries (countries, cities, goods, waters, features, event phenomena) | hand-written |
+| `index.ts` | `export const southAmerica: GameContent` | |
+| `smoke.test.ts` | random legal actions on this map (3 seeds) | test |
+
+The generator refuses to write if an invariant breaks (city in the sea or wrong
+country, capital cluster touching water, cities too close, ferry port not coastal,
+river crossing nothing, a good with no supplier). Cities are placed at their real
+position projected onto the lattice, then nudged to the nearest valid milepost;
+moves over 1.5 units are printed as notes (currently only Mendoza, 1.8).
+
+Accuracy notes and every number used in the atlas are listed in `docs/FACTS.md`.
+
+## Projection and lattice
+
+44 columns × 56 rows, odd rows offset half a step right. Equirectangular:
+`x = 4 + (lon + 81.4) × 0.75`, `y = 0.9 + (12.6 − lat) × 0.792` (≈ 1.33° of
+longitude per column and 1.26° of latitude per row). The coastline polygon is
+warped with low-amplitude deterministic noise so it reads as chalk. Some deliberate
+simplifications are needed for the coarse grid: the Pacific coast of Peru and northern
+Chile sits about 0.9° west of reality (keeps Lima and the coastal cities west of the
+Andes), Chiloé is enlarged and moved about 2.5° west, Tierra del Fuego is enlarged, and
+the Amazon and Plata estuaries are widened so their ferries make sense. 934 land mileposts.
+
+## Geography
+
+- **Andes** — a peak spine down the whole west side. Eight passes lower the crest
+  to hills: Quito basin, La Línea (Colombia), Ticlio (Lima–central Peru),
+  Cusco valley, Chungará (Arica–La Paz), Socompa (Antofagasta–Salta), Cristo
+  Redentor/Uspallata (Santiago–Mendoza) and Cardenal Samoré (Osorno–Bariloche).
+  The Bolivian **Altiplano** between the eastern and western cordilleras is hills.
+  In Colombia the Andes split into the Occidental (hills), Central and Oriental
+  (peaks) cordilleras, with the Mérida Andes running into Venezuela.
+- **Highlands (hills)** — Guiana Highlands with the Roraima tepuis (peaks), Venezuelan
+  Coastal Range, Serra do Mar, Espinhaço, Borborema, Minas and Goiás plateaux,
+  Serra Geral, Sierras de Córdoba, Patagonian meseta, Fuegian Andes.
+- **Jungle** (`j`, cost 3) — the Amazon basin and the Guianas, and the Chocó on
+  Colombia's Pacific coast.
+- **Rivers** (+2 to cross) — Amazon, Madeira, Orinoco, Magdalena, Paraná,
+  Paraguay, São Francisco. **Lakes** (+3) — Titicaca, Maracaibo.
+- **Islands** — Tierra del Fuego (Ushuaia) and Chiloé (Ancud), ferry only.
+
+### Ferries
+| Id | Name | Cost | Links |
+|---|---|---|---|
+| `plata` | Río de la Plata Ferry | 8 | Buenos Aires cluster ↔ Montevideo |
+| `amazonas` | Amazon Mouth Ferry | 8 | Macapá ↔ Belém |
+| `chacao` | Chacao Channel Ferry | 6 | Puerto Montt ↔ Ancud (Chiloé) |
+| `magallanes` | Strait of Magellan Ferry | 6 | Punta Arenas ↔ Tierra del Fuego |
+
+### Countries
+`countryGrid` assigns every land milepost to one of the 12 sovereign states or to
+French Guiana (an overseas region of France): Argentina `A`, Bolivia `B`, Brazil `R`,
+Chile `C`, Colombia `O`, Ecuador `E`, Guyana `G`, Paraguay `Y`, Peru `P`, Suriname `S`,
+Uruguay `U`, Venezuela `V`, French Guiana `F`. Borders follow the lines administered
+in practice; the Essequibo dispute is mentioned neutrally in Guyana's atlas entry only.
+The engine ignores countries; the renderer draws dashed borders and labels.
+
+### Regions (event targets)
+`C` Caribbean & Llanos · `N` Northern Andes · `S` Southern Andes & Atacama ·
+`M` Amazonia · `B` Brazilian Highlands & Coast · `P` Pampas & Río de la Plata ·
+`G` Patagonia. Built as nearest-seed regions, with an Andes corridor along the crest
+split at about 14.5°S into N and S.
+
+### Capitals (major cities)
+Caracas, Bogotá, Lima, Santiago, Buenos Aires, São Paulo, Rio de Janeiro, Recife.
+Seven are national capitals or among the largest metropolitan areas, spread around the rim. The eighth is
+**Recife**: it anchors the north-east bulge of Brazil, far from everything else, so a
+player linking 7 of 8 has a real choice between skipping Recife (north-east), Lima
+(behind the Andes) or Caracas (far north). Manaus was the alternative, but deep in the
+jungle it would be skipped by everyone, so it is a town.
+
+Towns (13): Medellín, Maracaibo, Quito, La Paz, Manaus, Belém, Salvador, Belo Horizonte,
+Porto Alegre, Montevideo, Asunción, Córdoba, Mendoza. Villages: 29.
+
+## Goods (26)
+Supply 3: flowers, cashews, silver, lithium, nitrates, emeralds. Supply 4: coffee,
+cocoa, sugar, bananas, soy, wheat, beef, wool, wine, yerba mate, quinoa, salmon,
+fishmeal, timber, rubber, oil, copper, iron ore, bauxite, tin. Each is supplied by
+cities that really produce or ship it (e.g. copper from Santiago, Antofagasta and
+Arequipa; lithium from Antofagasta and Salta).
+
+## Contracts
+120 cards generated by the shared formula (payout bands 8–20 / 18–35 / 30–60,
+min 8, median 24, max 60).
+
+## Events (27)
+Strikes (coastal, inland, all, Chilean mining, Paraná low water, Caribbean oil),
+9 floods (one per river/lake), 3 blizzards (Andean snow in N/S, volcanic ash in
+Patagonia), 5 gales (El Niño, Patagonian wind, Sudestada, Caribbean storms,
+Catarina-type cyclone), 4 derailments (capital pairs) and 1 export tax. All but
+one (a generic derailment) carry a `realWorld` atlas id.
+
+## Map preview
+`@` capital centre, `T` town, `v` village, `F` ferry port, `.` plain, `h` hills,
+`P` peaks, `j` jungle, `~` sea. Regenerate with `--preview`.
+
+```
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ T h ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ v P P h P h . . h h . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ h h h P P h . @ . h v . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ T P h P P h h . . . . h h . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ P . . P h . . . h h h P P v . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ h . @ . h . . . h h h P P h j j v j . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ h . . h . . . h h h h P h j j j j j j ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ P P h h j j j j . . . . h j j j j j j j ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ h P P h j j j j j j j j j j j j j j j j j v ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ h T P h j j j j j j j j j j j j j j j j j ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ v h P h j j j j j j j j j j j j j j j j j j j j T . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ P P h j j j j j j j j j j j j T j j j v j j j j j j . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ h P P h j j v j j j j j j j j j j j j j j j j j j j j . . . . . v ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ h P P h j j j j j j j j j j j j j j j j j j j j v j . . . . . . . h ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ v P P h j j j j j j j j j j j j j j j j j j j j j . . . . . . . . . ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ P P P h j j j j j j j j j j j j j j j j j j j . . . . . . . . . @ . ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ P P P h h j j j j j j v j j j j j j j j j j . . . . . . . . . . . ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ h . . h h j j j j j j j j j j j j j j j . . . . . . . h h . . . ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ . @ . P h h h j j j j j j j j j . . . . . . . . . . . h h . ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ . . P h h h h h j j j . . . . . . . . . . . . . . . h h T ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ h P P v P P h h j . . . . . . . . . . . . h h . . h h . ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ h P P P P P P h . . . . . . v . . . . . h v . . h h . . ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P P h P P h . . . . . . . . . . . . h . . h h . . ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ v h T P P h . . . . . . . . . . . . . . . T h . ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P P P v . . . . . . . . . . . . . h h h h h ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ v P P P P h . . . . . . . . . . . . . h . . h ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h h P h P h h . . . . . . . . . . . @ . . @ . ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P P P P h . . . . . . . . . . . . . h . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ v h h P P h . . . . . . . . . . . h ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h h h P P v . . . . . T . . . . . v ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P P P h h . . . . . . . . . . h ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P P P h . . . . . . . . . h h h ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P P P h . . . . . . . . . . . h ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P P h . h . . . . . . . . . T ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h . . h T h T . . v . . . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . @ . h . h . . . . . . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h . . h . . . . . . . ~ T . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P P h h . . . . . @ F ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P P h h . . . . . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P P h . . . . v . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h h P h v . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ h v h h h . . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ . ~ ~ h P h . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ . v ~ ~ P h . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ . ~ h P h h . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P P h h v ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ h P P h h h ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ h P P h h h . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ h P P h . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ P P h h ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ h P P v . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ F P P v . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P h . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+```
+
+# Meridia
 
 All content in `src/content/` is original to Chalkline Rails: the continent,
 its cities, goods, payouts and events are invented for this project.

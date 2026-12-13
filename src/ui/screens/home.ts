@@ -1,3 +1,4 @@
+import { defaultContentId, getContent } from '../../content/registry.ts';
 import { listSaves } from '../../storage/index.ts';
 import type { SaveMeta } from '../../storage/index.ts';
 import { logo } from '../components/common.ts';
@@ -10,8 +11,9 @@ function describeSetup(): string {
   const setup = getSettings().lastSetup ?? DEFAULT_SETUP;
   const humans = setup.filter((s) => s.kind === 'human').length;
   const ais = setup.length - humans;
-  if (humans === 1) return `You vs ${ais} AI`;
-  return `${humans} players${ais ? ` + ${ais} AI` : ''}`;
+  const map = (getContent(getSettings().lastContentId ?? defaultContentId) ?? getContent(defaultContentId))?.map.name ?? '';
+  const who = humans === 1 ? `You vs ${ais} AI` : `${humans} players${ais ? ` + ${ais} AI` : ''}`;
+  return map ? `${who} · ${map}` : who;
 }
 
 export function homeScreen(root: HTMLElement, nav: Nav): () => void {

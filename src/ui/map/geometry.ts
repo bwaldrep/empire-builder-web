@@ -23,8 +23,25 @@ export interface MapModel {
   cityById: Map<string, CityDef>;
   /** Good id -> cities supplying it. */
   suppliers: Map<string, CityDef[]>;
+  /** Country id per milepost (null = sea, or a map without a political layer). */
+  country: (string | null)[];
+  /** Country name labels (world units), largest countries first. */
+  countryLabels: MapLabel[];
+  /** Physical-feature labels (world units). */
+  featureLabels: MapLabel[];
   width: number;
   height: number;
+}
+
+export interface MapLabel {
+  text: string;
+  x: number;
+  y: number;
+  /** Number of land mileposts (countries) — used to hide labels of small areas when zoomed out. */
+  size: number;
+  kind?: string;
+  /** Fallback anchors inside the same area, tried in order when the main one is crowded. */
+  alts?: { x: number; y: number }[];
 }
 
 export const edgeKeyOf = (a: MilepostId, b: MilepostId): string => edgeKey(a, b);
@@ -59,6 +76,41 @@ export function mapModel(content: GameContent): MapModel {
       suppliers.set(g, list);
     }
   }
+  // political layer (optional)
+  const country: (string | null)[] = new Array(count).fill(null);
+  const countryLabels: MapLabel[] = [];
+  if (map.countries && map.countryGrid) {
+    const byChar = new Map(map.countries.map((k) => [k.char, k]));
+    const cells = new Map<string, MilepostId[]>();
+    for (let id = 0; id < count; id++) {
+      const k = byChar.get(map.countryGrid[Math.floor(id / cols)]?.[id % cols] ?? ' ');
+      if (!k || idx.terrain[id] === 'none') continue;
+      country[id] = k.id;
+      const list = cells.get(k.id) ?? [];
+      list.push(id);
+      cells.set(k.id, list);
+    }
+    for (const k of map.countries) {
+      const list = cells.get(k.id);
+      if (!list) continue;
+      const cx = list.reduce((a, id) => a + xs[id], 0) / list.length;
+      const cy = list.reduce((a, id) => a + ys[id], 0) / list.length;
+      // anchor on the country's own milepost nearest its centroid (keeps concave shapes honest)
+      const d2 = (id: number) => (xs[id] - cx) ** 2 + (ys[id] - cy) ** 2;
+      const sorted = [...list].sort((a, b) => d2(a) - d2(b));
+      const best = sorted[0];
+      const alts: { x: number; y: number }[] = [];
+      for (const id of sorted.slice(1)) {
+        if (alts.length >= 6) break;
+        const far = [{ x: xs[best], y: ys[best] }, ...alts].every((q) => (q.x - xs[id]) ** 2 + (q.y - ys[id]) ** 2 >= (S * 1.8) ** 2);
+        if (far) alts.push({ x: xs[id], y: ys[id] });
+      }
+      countryLabels.push({ text: k.name.replace(/ \(.*\)$/, ''), x: xs[best], y: ys[best], size: list.length, alts });
+    }
+    countryLabels.sort((a, b) => b.size - a.size);
+  }
+  const featureLabels: MapLabel[] = (map.features ?? []).map((f) => ({ text: f.name, x: xs[f.labelAt], y: ys[f.labelAt], size: 0, kind: f.kind }));
+
   const model: MapModel = {
     cols,
     rows,
@@ -69,6 +121,9 @@ export function mapModel(content: GameContent): MapModel {
     cityAt,
     cityById: idx.cities,
     suppliers,
+    country,
+    countryLabels,
+    featureLabels,
     width,
     height,
   };

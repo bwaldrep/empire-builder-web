@@ -1,10 +1,28 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import type { MapDef, MilepostId } from '../engine/types.ts';
+import type { GameContent, MapDef, MilepostId } from '../engine/types.ts';
+import { contentPackList, contentPacks, defaultContentId, getContent } from './registry.ts';
 import { meridia } from './index.ts';
 
+describe('content registry', () => {
+  it('keys every pack by its map id and lists each once', () => {
+    for (const [id, c] of Object.entries(contentPacks)) assert.equal(c.map.id, id);
+    assert.deepEqual(contentPackList.map((p) => p.id).sort(), Object.keys(contentPacks).sort());
+    for (const p of contentPackList) assert.ok(p.name && p.description, p.id);
+  });
+  it('defaults to South America and still ships Meridia', () => {
+    assert.equal(defaultContentId, 'south-america');
+    assert.equal(getContent('meridia'), meridia);
+    assert.equal(getContent('nope'), undefined);
+    assert.equal(getContent('toString'), undefined);
+  });
+});
+
+for (const [packId, pack] of Object.entries(contentPacks)) validatePack(packId, pack);
+
+function validatePack(packId: string, pack: GameContent): void {
 // Local lattice math (deliberately independent of src/engine).
-const { map, goods, contracts, events, rules } = meridia;
+const { map, goods, contracts, events, rules } = pack;
 const col = (m: MilepostId) => m % map.cols;
 const row = (m: MilepostId) => Math.floor(m / map.cols);
 const inBounds = (m: MilepostId) => Number.isInteger(m) && m >= 0 && m < map.cols * map.rows;
@@ -28,7 +46,7 @@ const cityIds = new Set(map.cities.map((c) => c.id));
 const goodIds = new Set(goods.map((g) => g.id));
 const byNum = (a: number, b: number) => a - b;
 
-describe('lattice helper', () => {
+describe(`${packId}: lattice helper`, () => {
   it('matches the odd-row-offset convention', () => {
     const tiny = { cols: 5, rows: 5 };
     const id = (c: number, r: number) => r * 5 + c;
@@ -39,7 +57,7 @@ describe('lattice helper', () => {
   });
 });
 
-describe('Meridia map', () => {
+describe(`${packId}: map`, () => {
   it('has consistent grid dimensions and legal characters', () => {
     assert.equal(map.terrainGrid.length, map.rows);
     assert.equal(map.regionGrid.length, map.rows);
@@ -49,7 +67,7 @@ describe('Meridia map', () => {
       assert.equal(map.regionGrid[r].length, map.cols, `region row ${r}`);
       for (let c = 0; c < map.cols; c++) {
         const t = map.terrainGrid[r][c], g = map.regionGrid[r][c];
-        assert.ok(' .hP'.includes(t), `terrain char '${t}' at (${c},${r})`);
+        assert.ok(' .hPj'.includes(t), `terrain char '${t}' at (${c},${r})`);
         // land has a region, sea has none
         if (t === ' ') assert.equal(g, ' ', `sea region at (${c},${r})`);
         else assert.ok(regionIds.has(g), `region at (${c},${r})`);
@@ -151,7 +169,7 @@ describe('Meridia map', () => {
   });
 });
 
-describe('goods', () => {
+describe(`${packId}: goods`, () => {
   it('every good has 1–4 suppliers and a supply of 3–4', () => {
     for (const g of goods) {
       const n = map.cities.filter((c) => c.supplies.includes(g.id)).length;
@@ -169,7 +187,7 @@ describe('goods', () => {
   });
 });
 
-describe('contracts', () => {
+describe(`${packId}: contracts`, () => {
   it('are numbered 1–999 with three valid demands each', () => {
     assert.ok(contracts.length >= 100);
     const supplies = new Map(map.cities.map((c) => [c.id, c.supplies]));
@@ -199,7 +217,7 @@ describe('contracts', () => {
   });
 });
 
-describe('events', () => {
+describe(`${packId}: events`, () => {
   it('have ids ≥ 1001 and reference real map features', () => {
     const regionIds = new Set(map.regions.map((r) => r.id));
     const waterIds = new Set(map.water.map((w) => w.id));
@@ -234,7 +252,7 @@ describe('events', () => {
   });
 });
 
-describe('rules config', () => {
+describe(`${packId}: rules config`, () => {
   it('matches RULES.md trains and upgrade paths', () => {
     const t = rules.trains;
     assert.deepEqual([t.freight.speed, t.freight.capacity], [9, 2]);
@@ -254,3 +272,56 @@ describe('rules config', () => {
     for (let i = 1; i < bands.length; i++) assert.ok(bands[i].minCash > bands[i - 1].minCash);
   });
 });
+
+describe(`${packId}: countries, features and atlas`, () => {
+  const educational = packId === 'south-america';
+  it('has a country for every land milepost and every city', { skip: !map.countryGrid && !educational }, () => {
+    assert.ok(map.countries && map.countryGrid, 'countries + countryGrid');
+    const byChar = new Map(map.countries.map((k) => [k.char, k.id]));
+    assert.equal(byChar.size, map.countries.length, 'unique country chars');
+    assert.equal(map.countryGrid.length, map.rows);
+    for (let r = 0; r < map.rows; r++) {
+      assert.equal(map.countryGrid[r].length, map.cols, `country row ${r}`);
+      for (let c = 0; c < map.cols; c++) {
+        const t: string = map.terrainGrid[r][c];
+        const k: string = map.countryGrid[r][c];
+        if (t === ' ') assert.equal(k, ' ', `sea country at (${c},${r})`);
+        else assert.ok(byChar.has(k), `country at (${c},${r})`);
+      }
+    }
+    for (const city of map.cities) {
+      assert.ok(city.country, `${city.id} country`);
+      assert.equal(byChar.get(map.countryGrid[row(city.milepost)][col(city.milepost)]), city.country, `${city.id} inside ${city.country}`);
+    }
+  });
+
+  it('labels features on land', { skip: !map.features && !educational }, () => {
+    assert.ok(map.features && map.features.length > 0);
+    for (const f of map.features) assert.ok(isLand(f.labelAt), `${f.id} label on land`);
+  });
+
+  it('has an atlas entry for every country, city, good, water feature and real-world event', { skip: !pack.atlas && !educational }, () => {
+    const atlas = pack.atlas ?? [];
+    const ids = new Set(atlas.map((e) => e.id));
+    assert.equal(ids.size, atlas.length, 'unique atlas ids');
+    const need = [
+      ...(map.countries ?? []).map((k) => `country:${k.id}`),
+      ...map.cities.map((c) => `city:${c.id}`),
+      ...goods.map((g) => `good:${g.id}`),
+      ...map.water.map((w) => `water:${w.id}`),
+      ...(map.features ?? []).map((f) => `feature:${f.id}`),
+      ...events.flatMap((e) => (e.realWorld ? [e.realWorld] : [])),
+    ];
+    for (const id of need) assert.ok(ids.has(id), `atlas entry ${id}`);
+    assert.ok(events.filter((e) => e.realWorld).length >= events.length - 2, 'most events are based on a real phenomenon');
+    for (const e of atlas) {
+      assert.ok(e.title.trim() && e.summary.trim(), `${e.id} title/summary`);
+      assert.ok(e.id.startsWith(`${e.kind === 'river' || e.kind === 'lake' ? 'water' : e.kind}:`), `${e.id} prefix matches kind ${e.kind}`);
+      between(e.details.length, 3, 5, `${e.id} details`);
+      for (const d of e.details) assert.ok(d.trim().length > 0, `${e.id} empty detail`);
+      for (const st of e.stats ?? []) assert.ok(st.label && st.value, `${e.id} stat`);
+      for (const r of e.related ?? []) assert.ok(ids.has(r), `${e.id} related ${r}`);
+    }
+  });
+});
+}

@@ -1,3 +1,4 @@
+import { getContent } from '../../content/registry.ts';
 import { deleteGame, exportGame, importGame, listSaves } from '../../storage/index.ts';
 import type { SaveMeta } from '../../storage/index.ts';
 import { confirmButton, pageHead, playerChip } from '../components/common.ts';
@@ -26,7 +27,7 @@ export function loadGameScreen(root: HTMLElement, nav: Nav): () => void {
               h(
                 'span',
                 { class: 'save-meta' },
-                `${s.phase === 'gameOver' ? 'Finished' : s.phase === 'initialBuild' ? 'Opening build' : `Turn ${s.turn}`} · ${new Date(s.updatedAt).toLocaleString()}`,
+                `${getContent(s.contentId ?? 'meridia')?.map.name ?? 'Unknown map'} · ${s.phase === 'gameOver' ? 'Finished' : s.phase === 'initialBuild' ? 'Opening build' : `Turn ${s.turn}`} · ${new Date(s.updatedAt).toLocaleString()}`,
               ),
               h('span', { class: 'save-players' }, s.players.map((p, i) => playerChip(p, i, true))),
             ),
