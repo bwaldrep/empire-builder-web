@@ -506,9 +506,11 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       if (quizDue(getLearn().quizFrequency, round)) {
         setTimeout(() => {
           if (!alive || store.state.turn.number !== state.turn.number) return;
-          // TODO(quiz bonus): when the engine's quizBonus action lands and QUIZ_BONUS_AVAILABLE is
-          // true, pass an onCorrect that dispatches it (amount from getLearn().quizBonus).
-          void askTurnQuestion(content, [saveId, turnKey]);
+          const bonus = getLearn().quizBonus;
+          const player = state.turn.player;
+          void askTurnQuestion(content, [saveId, turnKey], bonus === 'off' ? undefined : () => {
+            store.dispatch({ type: 'quizBonus', player, amount: Number(bonus) });
+          });
         }, 400);
       }
     }

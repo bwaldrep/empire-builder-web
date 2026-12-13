@@ -11,7 +11,7 @@ export interface Nav {
   atlas(): void;
   openGame(id: string): void;
   /** Start a new game; `contentId` picks the map (default: last used, else the default map). */
-  startGame(players: SeatSetup[], seed?: number, contentId?: string): void;
+  startGame(players: SeatSetup[], seed?: number, contentId?: string, opts?: { winCash?: number }): void;
 }
 
 /** A screen renders into `root` and returns a cleanup function. */

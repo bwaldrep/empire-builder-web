@@ -12,7 +12,7 @@ import { loadGameScreen } from './screens/load-game.ts';
 import { newGameScreen } from './screens/new-game.ts';
 import { rulesScreen } from './screens/rules.ts';
 import { settingsScreen } from './screens/settings.ts';
-import { getSettings, updateSettings } from './settings.ts';
+import { getLastWinCash, getSettings, updateSettings } from './settings.ts';
 
 export function startApp(root: HTMLElement): void {
   let cleanup: () => void = () => undefined;
@@ -48,7 +48,7 @@ export function startApp(root: HTMLElement): void {
         () => toast('Could not open the save', 'error'),
       );
     },
-    startGame: (players: SeatSetup[], seed?: number, contentId?: string) => {
+    startGame: (players: SeatSetup[], seed?: number, contentId?: string, opts?: { winCash?: number }) => {
       const chosen = contentId ?? getSettings().lastContentId ?? defaultContentId;
       const content = getContent(chosen) ?? getContent(defaultContentId)!;
       updateSettings({ lastSetup: players.map((p) => ({ ...p })), lastContentId: content.map.id });
@@ -59,6 +59,7 @@ export function startApp(root: HTMLElement): void {
           id,
           createdAt: Date.now(),
           seed: seed ?? Math.floor(Math.random() * 2 ** 32),
+          winCash: opts?.winCash ?? getLastWinCash(),
           players: players.map((p) => ({ name: p.name, color: p.color, kind: p.kind })),
         });
       } catch (err) {

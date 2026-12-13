@@ -34,6 +34,14 @@ export const TUNE = {
   upgradeKeepSecond: 70,
   /** Cash kept back during the opening build (the second plan and capital links keep 5 more). */
   openingReserve: 10,
+  /**
+   * Opening plans must leave at least this much cash after their track is
+   * built (else a bot can sink its whole stake into one long route and then be
+   * unable to pay fees or build: a permanent discard loop).
+   */
+  openingFloor: 15,
+  /** Spare track-use fees a plan must keep after each leg that rides others' track. */
+  feeBuffer: 0,
   /** Upper bound on the cash kept back for a plan's track-use fees when building. */
   feeReserveCap: 4,
   /** Candidate counts. */
@@ -90,6 +98,8 @@ export interface PlanCtx {
   legs: Map<string, Leg>;
   /** Cities currently struck. */
   struck: Set<string>;
+  /** A plan is infeasible if our cash would dip below this before it pays (opening safety margin). */
+  cashFloor: number;
 }
 
 export function searchParams(cash: number): SearchParams {
@@ -144,6 +154,7 @@ export function makeCtx(content: GameContent, state: GameState, me: number, tg?:
     poi: new Map(),
     legs: new Map(),
     struck,
+    cashFloor: 0,
   };
 }
 
@@ -268,7 +279,9 @@ export function evalStops(ctx: PlanCtx, stops: Stop[]): Plan {
     s += l.steps;
     o += l.opp;
     cash -= l.build + (l.opp > 0 ? fee * Math.ceil(l.opp / ctx.speed) : 0);
-    if (cash < 0) feasible = false;
+    if (cash < ctx.cashFloor) feasible = false;
+    // Fee estimates are optimistic (several owners per turn): keep a spare fee after riding.
+    if (l.opp > 0 && cash < fee * TUNE.feeBuffer) feasible = false;
     from = st.city;
     if (st.kind === 'deliver') {
       payout += st.demand.payout;

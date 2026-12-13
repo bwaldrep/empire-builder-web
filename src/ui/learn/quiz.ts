@@ -92,10 +92,7 @@ function renderQuestion(
 /**
  * One quick question at the start of a human turn. Resolves when dismissed.
  * `onCorrect` lets the game award an in-game bonus.
- * TODO(quiz bonus): the engine will gain a `quizBonus` action; once it exists,
- * set QUIZ_BONUS_AVAILABLE in learn-settings.ts, un-hide the setting in the
- * Settings screen, and dispatch the action from game.ts's onCorrect. The UI
- * must never mutate GameState directly.
+ * game.ts dispatches the engine's `quizBonus` action from it (never mutates state).
  */
 export async function askTurnQuestion(content: GameContent, seedParts: (string | number)[], onCorrect?: () => void): Promise<void> {
   const progress = await loadProgress(content.map.id);

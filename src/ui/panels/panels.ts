@@ -1,5 +1,5 @@
 /** Bottom-sheet panels. Each is a pure function of (content, state, ui props) -> element. */
-import { connectedCapitals } from '../../engine/index.ts';
+import { connectedCapitals, winCashOf } from '../../engine/index.ts';
 import type { CityDef, GameContent, GameState, TrainType } from '../../engine/types.ts';
 import { confirmButton, playerChip } from '../components/common.ts';
 import { h } from '../dom.ts';
@@ -235,7 +235,7 @@ export function logPanel(content: GameContent, state: GameState, aiLog: string[]
         ),
       ),
     ),
-    h('p', { class: 'hint' }, `Win: ${money(content.rules.winCash)} and ${content.rules.winCapitals} of ${capitals} capitals linked.`),
+    h('p', { class: 'hint' }, `Win: ${money(winCashOf(content, state))} and ${content.rules.winCapitals} of ${capitals} capitals linked.`),
     aiLog.length > 0 && [h('h3', { class: 'section-label' }, 'Recent AI turns'), h('ul', { class: 'ai-log' }, aiLog.slice(0, 6).map((l) => h('li', null, l)))],
     h('h3', { class: 'section-label' }, 'Game log'),
     h(

@@ -117,21 +117,21 @@ describe('AI bot', () => {
     }
   });
 
-  it('uses the game cash target for its endgame', () => {
-    const r = playGame(meridia, 2, 1, 200);
-    const s = createGame(meridia, { seed: 1, players: aiPlayers(2), winCash: 150 });
-    let short = s;
-    let turns = 0;
-    while (short.phase !== 'gameOver' && turns++ < 600) {
-      for (const a of chooseTurn(meridia, short, short.turn.player)) {
-        const x = applyAction(meridia, short, a);
-        assert.ok(x.ok);
-        short = x.state;
+  it('plays to the game cash target (game length option)', () => {
+    const finish = (winCash: number) => {
+      let s = createGame(tinyContent, { seed: 1, players: aiPlayers(2), winCash });
+      for (let t = 0; s.phase !== 'gameOver' && t < 400; t++) {
+        for (const a of chooseTurn(tinyContent, s, s.turn.player)) {
+          const r = applyAction(tinyContent, s, a);
+          assert.ok(r.ok, r.ok ? '' : r.error);
+          s = r.state;
+        }
       }
-    }
-    assert.equal(short.phase, 'gameOver');
-    assert.ok(short.players[short.winner!].cash >= 150);
-    assert.ok(short.turn.number < r.state.turn.number, 'a lower target should end the game sooner');
+      assert.equal(s.phase, 'gameOver', `no winner with target ${winCash}`);
+      assert.ok(s.players[s.winner!].cash >= winCash);
+      return s.turn.number;
+    };
+    assert.ok(finish(100) < finish(400), 'a lower target should end the game sooner');
   });
 
   it('worker handler resolves content and reports errors', () => {

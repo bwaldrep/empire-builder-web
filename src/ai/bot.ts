@@ -144,12 +144,18 @@ class TurnRunner {
 
   openingBuild(): void {
     this.ctx = makeCtx(this.content, this.ws, this.me);
-    const plans = rankPlans(this.ctx);
+    this.ctx.cashFloor = TUNE.openingFloor;
+    let plans = rankPlans(this.ctx);
+    if (!plans.length) {
+      this.ctx.cashFloor = 0;
+      plans = rankPlans(this.ctx);
+    }
     const best = plans[0];
     const reserve = TUNE.openingReserve;
     if (best) this.buildRoute(planRoute(this.ctx, best), reserve);
     if (this.budget(reserve) > 0) {
       this.refresh(true);
+      this.ctx!.cashFloor = TUNE.openingFloor;
       const cards = new Set(best ? best.stops.map((s) => s.demand.cardId) : []);
       const second = rankPlans(this.ctx, cards)[0];
       if (second) this.buildRoute(planRoute(this.ctx, second), reserve + 5);

@@ -5,7 +5,7 @@
 import { idbGet, idbPut, SETTINGS } from '../../storage/db.ts';
 
 export type QuizFrequency = 'off' | 'every' | 'every3';
-/** In-game ƒ bonus per correct answer. Hidden until the engine has a bonus action (see quiz.ts TODO). */
+/** In-game ƒ bonus per correct answer. Awarded through the engine's `quizBonus` action. */
 export type QuizBonus = 'off' | '1' | '2';
 
 export interface LearnSettings {
@@ -19,7 +19,7 @@ export interface LearnSettings {
 export const DEFAULT_LEARN: LearnSettings = { learningToasts: true, quizFrequency: 'every3', quizBonus: 'off' };
 
 /** Set to true once the engine supports a quiz bonus action (see quiz.ts). */
-export const QUIZ_BONUS_AVAILABLE = false;
+export const QUIZ_BONUS_AVAILABLE = true;
 
 let current: LearnSettings = { ...DEFAULT_LEARN };
 const listeners = new Set<(s: LearnSettings) => void>();

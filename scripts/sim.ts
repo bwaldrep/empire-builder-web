@@ -131,7 +131,7 @@ console.log(`illegal ${results.reduce((a, r) => a + r.illegal, 0)}`);
 console.log(`ms/turn avg ${(allStats.reduce((a, s) => a + s.ms, 0) / totalTurns).toFixed(1)}, max ${Math.max(...allStats.map((s) => s.maxMs)).toFixed(0)}`);
 console.log(`applyAction: ${bench.n} calls, ${((1000 * bench.ms) / Math.max(1, bench.n)).toFixed(1)} µs/call avg`);
 console.log(`ferry rides on others' ferries ${allStats.reduce((a, s) => a + s.ferryRides, 0)}, ferries built ${allStats.reduce((a, s) => a + s.ferryBuilds, 0)}`);
-console.log(`longest run of turns without a delivery: avg ${avg(allStats.map((s) => s.maxIdle)).toFixed(1)}, max ${Math.max(...allStats.map((s) => s.maxIdle))}`);
+console.log(`longest run of turns without a delivery: avg ${avg(allStats.map((s) => s.maxIdle)).toFixed(1)}, max ${Math.max(...allStats.map((s) => s.maxIdle))}; players with a 15+ turn drought ${allStats.filter((s) => s.maxIdle >= 15).length} of ${allStats.length}`);
 const capCount = new Map();
 for (const r of results) for (let i = 0; i < nPlayers; i++) for (const c of connectedCapitals(content, r.s, i)) capCount.set(c, (capCount.get(c) ?? 0) + 1);
 const winCaps = new Map();

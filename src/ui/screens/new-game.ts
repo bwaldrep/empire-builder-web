@@ -12,8 +12,6 @@ export const DEFAULT_SETUP: SeatSetup[] = [
   { name: 'Bram', color: PALETTE[2].color, kind: 'ai' },
 ];
 
-/** Nav.startGame plus the game-length option (app.ts forwards it to createGame as `winCash`). */
-type StartGameWithOptions = (players: SeatSetup[], seed?: number, contentId?: string, opts?: { winCash?: number }) => void;
 
 const AI_NAMES = ['Ada', 'Bram', 'Cleo', 'Dov', 'Esme', 'Finn', 'Gus'];
 
@@ -217,7 +215,7 @@ export function newGameScreen(root: HTMLElement, nav: Nav): () => void {
     if (problems().length) return;
     const parsed = Number.parseInt(seed, 10);
     setLastWinCash(winCash);
-    (nav.startGame as StartGameWithOptions)(
+    nav.startGame(
       seats.map((x) => ({ ...x, name: x.name.trim() })),
       Number.isFinite(parsed) ? parsed >>> 0 : undefined,
       mapId,
