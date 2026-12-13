@@ -1,4 +1,4 @@
-import type { EventCard } from '../engine/types';
+import type { EventCard } from '../engine/types.ts';
 
 /**
  * Event cards (ids 1001+, never colliding with contract ids 1–999).
@@ -52,6 +52,11 @@ export const events: EventCard[] = [
     kind: 'event', id: 1009, name: 'Wend Water Rising',
     text: 'The slow River Wend floods the southern meadows. All track crossing it is washed away; no building over it.',
     effect: { type: 'flood', waterId: 'wend' },
+  },
+  {
+    kind: 'event', id: 1022, name: 'Mirrow Water Overflows',
+    text: 'Days of rain lift Mirrow Water over its shores. All track crossing the lake is washed away; no building over it.',
+    effect: { type: 'flood', waterId: 'mirrow' },
   },
 
   // ---------------------------------------------------------------- blizzards

@@ -16,7 +16,7 @@
  * River Ash runs between columns 4 and 5 in rows 0–4. Lake Mere crosses a
  * few edges near (8,8). Regions: 'N' rows 0–4, 'S' rows 5–9.
  */
-import type { ContractCard, EventCard, GameContent, MapDef, MilepostId, RulesConfig } from '../types';
+import type { ContractCard, EventCard, GameContent, MapDef, MilepostId, RulesConfig } from '../types.ts';
 
 export const COLS = 12;
 export const ROWS = 10;
@@ -112,6 +112,13 @@ export const tinyRules: RulesConfig = {
   riverCost: 2,
   lakeCost: 3,
   ferryMaxOwners: 2,
+  taxBands: [
+    { minCash: 0, tax: 0 },
+    { minCash: 50, tax: 10 },
+    { minCash: 100, tax: 15 },
+    { minCash: 150, tax: 20 },
+    { minCash: 200, tax: 25 },
+  ],
   trains: {
     freight: { type: 'freight', name: 'Freight', speed: 9, capacity: 2, upgradesTo: ['fast', 'heavy'] },
     fast: { type: 'fast', name: 'Fast Freight', speed: 12, capacity: 2, upgradesTo: ['express'] },

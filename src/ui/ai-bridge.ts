@@ -13,7 +13,7 @@
  *
  * Until then this placeholder just ends the turn so game flow works end to end.
  */
-import type { Action, GameContent, GameState } from '../engine/types';
+import type { Action, GameContent, GameState } from '../engine/types.ts';
 
 export async function runAiTurn(content: GameContent, state: GameState, player: number): Promise<Action[]> {
   void content;

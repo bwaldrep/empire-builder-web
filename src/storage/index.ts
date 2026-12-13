@@ -1,18 +1,10 @@
 /**
- * Local persistence (IndexedDB via idb-keyval). All data stays on the device.
- *
- * Keys in the "chalkline" store:
- *   saves:index   SaveMeta[]       (newest first)
- *   save:<id>     SaveRecord
- *   settings      Settings
+ * Local persistence. All data stays on the device.
+ *   store "games":    key = save id, value = SaveRecord { meta, state }
+ *   store "settings": key = "settings", value = Settings
  */
-import { createStore, del, get, set } from 'idb-keyval';
-import type { GameState, Phase, PlayerKind } from '../engine/types';
-
-const store = createStore('chalkline-rails', 'kv');
-const INDEX_KEY = 'saves:index';
-const SETTINGS_KEY = 'settings';
-const saveKey = (id: string) => `save:${id}`;
+import type { GameState, Phase, PlayerKind } from '../engine/types.ts';
+import { GAMES, idbDelete, idbGet, idbGetAll, idbPut, SETTINGS } from './db.ts';
 
 export interface SaveMeta {
   id: string;
@@ -41,6 +33,7 @@ export interface SeatSetup {
 export interface Settings {
   /** Show a Confirm step before committing a build/move. */
   confirmBeforeCommit: boolean;
+  /** The human player's own train animation. */
   animationSpeed: AnimationSpeed;
   /** Show the pass-the-phone screen between two different human players. */
   handOffScreen: boolean;
@@ -80,7 +73,7 @@ export function newSaveId(): string {
   return `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function metaFor(id: string, state: GameState, name?: string, prev?: SaveMeta): SaveMeta {
+function metaFor(id: string, state: GameState, name?: string, prev?: SaveMeta): SaveMeta {
   const players = state.players.map((p) => ({ name: p.name, color: p.color, kind: p.kind }));
   return {
     id,
@@ -94,11 +87,11 @@ export function metaFor(id: string, state: GameState, name?: string, prev?: Save
 }
 
 export async function listSaves(): Promise<SaveMeta[]> {
-  const idx = (await get<SaveMeta[]>(INDEX_KEY, store)) ?? [];
-  return [...idx].sort((a, b) => b.updatedAt - a.updatedAt);
+  const all = await idbGetAll<SaveRecord>(GAMES);
+  return all.map((r) => r.meta).sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-// Serialise index writes so rapid autosaves never clobber each other.
+// Serialise writes per save so rapid autosaves land in order.
 let chain: Promise<unknown> = Promise.resolve();
 function serial<T>(fn: () => Promise<T>): Promise<T> {
   const next = chain.then(fn, fn);
@@ -106,40 +99,35 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
+const metaCache = new Map<string, SaveMeta>();
+
 export function saveGame(id: string, state: GameState, name?: string): Promise<SaveMeta> {
   return serial(async () => {
-    const idx = (await get<SaveMeta[]>(INDEX_KEY, store)) ?? [];
-    const prev = idx.find((m) => m.id === id);
+    let prev = metaCache.get(id);
+    if (!prev) prev = (await idbGet<SaveRecord>(GAMES, id))?.meta;
     const meta = metaFor(id, state, name, prev);
-    await set(saveKey(id), { meta, state } satisfies SaveRecord, store);
-    await set(INDEX_KEY, [meta, ...idx.filter((m) => m.id !== id)], store);
+    await idbPut(GAMES, id, { meta, state } satisfies SaveRecord);
+    metaCache.set(id, meta);
     return meta;
   });
 }
 
-export async function loadGame(id: string): Promise<SaveRecord | undefined> {
-  return get<SaveRecord>(saveKey(id), store);
+export function loadGame(id: string): Promise<SaveRecord | undefined> {
+  return idbGet<SaveRecord>(GAMES, id);
 }
 
 export function deleteGame(id: string): Promise<void> {
-  return serial(async () => {
-    const idx = (await get<SaveMeta[]>(INDEX_KEY, store)) ?? [];
-    await del(saveKey(id), store);
-    await set(
-      INDEX_KEY,
-      idx.filter((m) => m.id !== id),
-      store,
-    );
-  });
+  metaCache.delete(id);
+  return serial(() => idbDelete(GAMES, id));
 }
 
 export async function loadSettings(): Promise<Settings> {
-  const s = await get<Partial<Settings>>(SETTINGS_KEY, store);
+  const s = await idbGet<Partial<Settings>>(SETTINGS, 'settings');
   return { ...DEFAULT_SETTINGS, ...(s ?? {}) };
 }
 
-export async function saveSettings(s: Settings): Promise<void> {
-  await set(SETTINGS_KEY, s, store);
+export function saveSettings(s: Settings): Promise<void> {
+  return idbPut(SETTINGS, 'settings', s);
 }
 
 // ------------------------------------------------------------ export / import
@@ -154,6 +142,7 @@ export interface ExportFile {
   state: GameState;
 }
 
+/** Downloads a save as a JSON file (backup — data is otherwise device-local). */
 export async function exportGame(id: string): Promise<void> {
   const rec = await loadGame(id);
   if (!rec) throw new Error('Save not found');
@@ -178,10 +167,11 @@ export async function importGame(file: File): Promise<SaveMeta> {
   } catch {
     throw new Error('That file is not valid JSON.');
   }
-  const f = data as Partial<ExportFile>;
-  const st = f?.state as GameState | undefined;
+  const f = data as Partial<ExportFile> | null;
+  const st = f?.state;
   if (
-    f?.format !== FORMAT ||
+    !f ||
+    f.format !== FORMAT ||
     !st ||
     st.version !== 1 ||
     !Array.isArray(st.players) ||
@@ -190,6 +180,5 @@ export async function importGame(file: File): Promise<SaveMeta> {
   ) {
     throw new Error('That file is not a Chalkline Rails save.');
   }
-  const name = `${f.meta?.name ?? 'Imported game'} (imported)`;
-  return saveGame(newSaveId(), st, name);
+  return saveGame(newSaveId(), st, `${f.meta?.name ?? 'Imported game'} (imported)`);
 }

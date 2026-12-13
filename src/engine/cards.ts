@@ -1,8 +1,8 @@
 /**
  * Deck handling and event resolution.
  */
-import { cityMileposts, edgeKey, getMapIndex, isCityCoastal, latticeDistance } from './map';
-import { shuffleInPlace } from './rng';
+import { cityMileposts, edgeKey, getMapIndex, isCityCoastal, latticeDistance } from './map.ts';
+import { shuffleInPlace } from './rng.ts';
 import type {
   Card,
   ContractCard,
@@ -12,7 +12,7 @@ import type {
   GameState,
   MilepostId,
   RulesConfig,
-} from './types';
+} from './types.ts';
 
 // ------------------------------------------------------------ Card lookup
 
@@ -100,17 +100,8 @@ export function drawToHand(
 
 // ------------------------------------------------------------ Events
 
-export function defaultTaxBands(): { minCash: number; tax: number }[] {
-  return [
-    { minCash: 200, tax: 25 },
-    { minCash: 150, tax: 20 },
-    { minCash: 100, tax: 15 },
-    { minCash: 50, tax: 10 },
-  ];
-}
-
 export function taxFor(rules: RulesConfig, cash: number): number {
-  const bands = [...(rules.taxBands ?? defaultTaxBands())].sort((a, b) => b.minCash - a.minCash);
+  const bands = [...(rules.taxBands ?? [])].sort((a, b) => b.minCash - a.minCash);
   for (const b of bands) if (cash >= b.minCash) return Math.min(b.tax, cash);
   return 0;
 }
@@ -187,13 +178,11 @@ export function inBlizzard(content: GameContent, state: GameState, m: MilepostId
   return (t === 'hills' || t === 'peaks') && idx.region[m] !== null && regions.has(idx.region[m]!);
 }
 
-/** A ferry is closed while a gale covers the region of either port. */
+/** A ferry is closed while either of its ports lies inside an active gale zone. */
 export function isFerryClosed(content: GameContent, state: GameState, ferryId: string): boolean {
-  const idx = getMapIndex(content.map);
-  const f = idx.ferries.get(ferryId);
+  const f = getMapIndex(content.map).ferries.get(ferryId);
   if (!f) return true;
-  const gales = activeGales(content, state);
-  return gales.some((g) => f.ends.some((e) => idx.region[e] === g.region));
+  return f.ends.some((e) => inGale(content, state, e));
 }
 
 export function resolveEvent(content: GameContent, state: GameState, card: EventCard, drawer: number): void {
@@ -221,9 +210,8 @@ export function resolveEvent(content: GameContent, state: GameState, card: Event
       break;
     }
     case 'derailment': {
-      const centres = e.capitalIds
-        .map((id) => getMapIndex(map).cities.get(id)?.milepost)
-        .filter((m): m is number => m !== undefined);
+      // Radius is measured from any milepost of each capital's cluster.
+      const centres = e.capitalIds.flatMap((id) => cityMileposts(map, id));
       for (const p of state.players) {
         if (p.position === null) continue;
         const pos = p.position;

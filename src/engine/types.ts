@@ -149,11 +149,10 @@ export interface RulesConfig {
   ferryMaxOwners: number;
   trains: Record<TrainType, TrainSpec>;
   /**
-   * Optional windfall-tax bands (engine default when omitted:
-   * cash >= 200: 25, >= 150: 20, >= 100: 15, >= 50: 10, else 0).
-   * The highest band whose `minCash` <= cash applies.
+   * Windfall-tax bands: the band with the highest `minCash` <= cash applies
+   * (e.g. 0:0, 50:10, 100:15, 150:20, 200:25).
    */
-  taxBands?: { minCash: number; tax: number }[];
+  taxBands: { minCash: number; tax: number }[];
 }
 
 export interface GameContent {

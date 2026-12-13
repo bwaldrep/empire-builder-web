@@ -4,11 +4,11 @@
  * `applyAction` is a pure reducer: it never mutates the input state and never
  * throws; illegal actions return { ok: false, error } with a readable message.
  */
-import { applyBuild, applyBuildFerry, applyUpgrade, networkNodes } from './build';
-import { buildDeck, drawToHand, expireEvents, getContract, isCityStruck, log } from './cards';
-import { cityAt, getMapIndex, isValidMilepost } from './map';
-import { applyMove } from './move';
-import { seedToRng, shuffleInPlace } from './rng';
+import { applyBuild, applyBuildFerry, applyUpgrade, networkNodes } from './build.ts';
+import { buildDeck, drawToHand, expireEvents, getContract, isCityStruck, log } from './cards.ts';
+import { cityAt, getMapIndex, isValidMilepost } from './map.ts';
+import { applyMove } from './move.ts';
+import { seedToRng, shuffleInPlace } from './rng.ts';
 import type {
   Action,
   ActionResult,
@@ -22,9 +22,9 @@ import type {
   TrainSpec,
   TrainType,
   TurnState,
-} from './types';
+} from './types.ts';
 
-export * from './map';
+export * from './map.ts';
 export {
   buildCost,
   checkBuildSegment,
@@ -38,14 +38,13 @@ export {
   networkNodes,
   playersTouching,
   turnBuildError,
-} from './build';
-export type { CostCheck } from './build';
-export { checkMove, findPath, moveBlocker, moveEdgeUse, pathBuildCost, reachable, stepCost } from './move';
-export type { MovePlan, EdgeUse } from './move';
+} from './build.ts';
+export type { CostCheck } from './build.ts';
+export { checkMove, findPath, moveBlocker, moveEdgeUse, pathBuildCost, reachable, stepCost } from './move.ts';
+export type { MovePlan, EdgeUse } from './move.ts';
 export {
   activeEffects,
   cardIndex,
-  defaultTaxBands,
   getCard,
   getContract,
   getEvent,
@@ -54,8 +53,8 @@ export {
   isCityStruck,
   isFerryClosed,
   taxFor,
-} from './cards';
-export type * from './types';
+} from './cards.ts';
+export type * from './types.ts';
 
 // ------------------------------------------------------------ Small helpers
 

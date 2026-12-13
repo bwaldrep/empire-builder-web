@@ -1,4 +1,4 @@
-import type { RulesConfig } from '../engine/types';
+import type { RulesConfig } from '../engine/types.ts';
 
 /** Every tunable rule number (see docs/RULES.md). Money is in ƒ millions. */
 export const rules: RulesConfig = {
@@ -24,6 +24,14 @@ export const rules: RulesConfig = {
   riverCost: 2,
   lakeCost: 3,
   ferryMaxOwners: 2,
+  /** Windfall tax: the highest band whose minCash <= cash applies. */
+  taxBands: [
+    { minCash: 0, tax: 0 },
+    { minCash: 50, tax: 10 },
+    { minCash: 100, tax: 15 },
+    { minCash: 150, tax: 20 },
+    { minCash: 200, tax: 25 },
+  ],
   trains: {
     freight: { type: 'freight', name: 'Freight', speed: 9, capacity: 2, upgradesTo: ['fast', 'heavy'] },
     fast: { type: 'fast', name: 'Fast Freight', speed: 12, capacity: 2, upgradesTo: ['express'] },

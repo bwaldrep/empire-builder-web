@@ -3,7 +3,7 @@
  * the engine for every rule decision; these only guard against a helper
  * throwing so a rendering pass can never crash the game screen.
  */
-import type { ContractCard, GameContent } from '../engine/types';
+import type { ContractCard, GameContent } from '../engine/types.ts';
 
 export function safe<T>(fn: () => T, fallback: T): T {
   try {

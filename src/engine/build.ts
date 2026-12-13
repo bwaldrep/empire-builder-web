@@ -1,9 +1,9 @@
 /**
  * Track building, ferries and train upgrades (RULES §3, §4, §6, §9).
  */
-import { blizzardRegions, floodedWater, log } from './cards';
-import { areAdjacent, edgeKey, getMapIndex, isClusterEdge, isValidMilepost, parseEdgeKey } from './map';
-import type { GameContent, GameState, MilepostId, TrainType } from './types';
+import { blizzardRegions, floodedWater, log } from './cards.ts';
+import { areAdjacent, edgeKey, getMapIndex, isClusterEdge, isValidMilepost, parseEdgeKey } from './map.ts';
+import type { GameContent, GameState, MilepostId, TrainType } from './types.ts';
 
 export type CostCheck = { ok: true; cost: number } | { ok: false; error: string };
 
@@ -12,17 +12,50 @@ export function ferryOwners(state: GameState, ferryId: string): number[] {
   return state.players.filter((p) => p.ferries.includes(ferryId)).map((p) => p.id);
 }
 
-/** For each milepost, the players whose track touches it. */
-export function playersTouching(state: GameState): Map<MilepostId, Set<number>> {
+/**
+ * For each milepost, the players connected to it: by owned track touching it,
+ * or by owning a ferry with a port there (used for village/town player limits).
+ * Pass `content` to include ferry ports.
+ */
+export function playersTouching(state: GameState, content?: GameContent): Map<MilepostId, Set<number>> {
   const out = new Map<MilepostId, Set<number>>();
+  const add = (m: MilepostId, owner: number) => {
+    let s = out.get(m);
+    if (!s) out.set(m, (s = new Set()));
+    s.add(owner);
+  };
   for (const [k, owner] of Object.entries(state.track)) {
-    for (const m of parseEdgeKey(k)) {
-      let s = out.get(m);
-      if (!s) out.set(m, (s = new Set()));
-      s.add(owner);
+    for (const m of parseEdgeKey(k)) add(m, owner);
+  }
+  if (content) {
+    const idx = getMapIndex(content.map);
+    for (const p of state.players) {
+      for (const fid of p.ferries) {
+        const f = idx.ferries.get(fid);
+        if (f) for (const m of f.ends) add(m, p.id);
+      }
     }
   }
   return out;
+}
+
+/** Error if `player` may not connect to the village/town at `m` (player limit), else null. */
+export function cityLimitError(
+  content: GameContent,
+  player: number,
+  m: MilepostId,
+  touching: Map<MilepostId, Set<number>>,
+): string | null {
+  const idx = getMapIndex(content.map);
+  const t = idx.terrain[m];
+  if (t !== 'village' && t !== 'town') return null;
+  const limit = t === 'village' ? content.rules.villagePlayerLimit : content.rules.townPlayerLimit;
+  const set = touching.get(m);
+  if (set && !set.has(player) && set.size >= limit) {
+    const city = idx.cities.get(idx.cityAt[m] ?? '');
+    return `${city?.name ?? 'That city'} already has track from ${limit} players (the ${t} limit).`;
+  }
+  return null;
 }
 
 /** Mileposts on a player's own network: ends of own track + own ferry ports. */
@@ -94,16 +127,10 @@ export function edgeBuildCost(
       }
     }
   }
-  const touch = touching ?? playersTouching(state);
+  const touch = touching ?? playersTouching(state, content);
   for (const m of [from, to]) {
-    const t = idx.terrain[m];
-    if (t !== 'village' && t !== 'town') continue;
-    const limit = t === 'village' ? rules.villagePlayerLimit : rules.townPlayerLimit;
-    const set = touch.get(m);
-    if (set && !set.has(player) && set.size >= limit) {
-      const city = idx.cities.get(idx.cityAt[m] ?? '');
-      return { ok: false, error: `${city?.name ?? 'That city'} already has track from ${limit} players (the ${t} limit).` };
-    }
+    const err = cityLimitError(content, player, m, touch);
+    if (err) return { ok: false, error: err };
   }
   let cost = rules.terrainCost[idx.terrain[to] as Exclude<typeof idx.terrain[number], 'none'>];
   for (const w of water) cost += w.kind === 'river' ? rules.riverCost : rules.lakeCost;
@@ -183,7 +210,7 @@ export function checkBuildSegment(
   if (e) return { ok: false, error: e };
   return segmentCheck(content, state, player, from, to, {
     nodes: networkNodes(content, state, player),
-    touching: playersTouching(state),
+    touching: playersTouching(state, content),
   });
 }
 
@@ -216,7 +243,7 @@ export function applyBuild(
   if (e) return fail(e);
   if (!Array.isArray(path) || path.length < 2) return fail('A build path needs at least two mileposts.');
   if (!path.every((m) => isValidMilepost(content.map, m))) return fail('Milepost is off the map.');
-  const ctx: BuildCtx = { nodes: networkNodes(content, state, player), touching: playersTouching(state) };
+  const ctx: BuildCtx = { nodes: networkNodes(content, state, player), touching: playersTouching(state, content) };
   const segments: [MilepostId, MilepostId][] = [];
   let total = 0;
   for (let i = 0; i + 1 < path.length; i++) {
@@ -265,6 +292,11 @@ export function checkFerry(content: GameContent, state: GameState, player: numbe
   const nodes = networkNodes(content, state, player);
   if (!f.ends.some((m) => nodes.has(m) || idx.capitalAt[m] !== null)) {
     return { ok: false, error: `Your track must reach a port of the ${f.name} first.` };
+  }
+  const touching = playersTouching(state, content);
+  for (const m of f.ends) {
+    const err = cityLimitError(content, player, m, touching);
+    if (err) return { ok: false, error: err };
   }
   const rules = content.rules;
   if (state.turn.spent + f.cost > rules.buildBudgetPerTurn) {

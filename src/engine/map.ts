@@ -19,7 +19,7 @@ import type {
   MilepostId,
   Terrain,
   WaterCrossing,
-} from './types';
+} from './types.ts';
 
 // ------------------------------------------------------------ Coordinates
 

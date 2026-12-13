@@ -7,15 +7,16 @@ its cities, goods, payouts and events are invented for this project.
 
 | File | What | How it is made |
 |---|---|---|
-| `config.ts` | `RulesConfig` (every number in RULES.md) | hand-written |
+| `config.ts` | `RulesConfig` (every number in RULES.md, incl. windfall-tax bands) | hand-written |
 | `goods.ts` | 24 goods (`GoodDef`) | hand-written |
-| `map.ts` | `MapDef` for Meridia | **generated** from `gen/meridia.mjs` |
-| `contracts.ts` | 120 contract cards, ids 1–120 | **generated** by `gen/contracts.mjs` (seeded) |
-| `events.ts` | 21 event cards, ids 1001–1021 | hand-written |
+| `map.ts` | `MapDef` for Meridia | **generated** from `gen/meridia.ts` |
+| `contracts.ts` | 120 contract cards, ids 1–120 | **generated** by `gen/contracts.ts` (seeded) |
+| `events.ts` | 22 event cards, ids 1001–1022 | hand-written |
 | `index.ts` | `export const meridia: GameContent` | |
-| `content.test.ts` | validation (geometry, ids, reachability, references) | |
+| `content.test.ts` | validation (geometry, ids, reachability, references) | `node --test src/content/content.test.ts` |
+| `gen/*.ts` | generators (`lattice`, `meridia`, `contracts`, `generate`) | plain TS, run directly by Node 22 (type stripping) |
 
-Regenerate the generated files with `node src/content/gen/generate.mjs`
+Regenerate the generated files with `node src/content/gen/generate.ts`
 (add `--preview` for the ASCII map and contract statistics). The generator
 refuses to write if a design invariant breaks (city in the sea, capital cluster
 touching water, cities too close, ferry port in the sea, river crossing nothing).
@@ -23,7 +24,7 @@ touching water, cities too close, ferry port in the sea, river crossing nothing)
 ## Geography
 
 The lattice is 44 columns × 52 rows; odd rows are offset half a step right.
-The design lives in `gen/meridia.mjs` as shape primitives: a coastline polygon
+The design lives in `gen/meridia.ts` as shape primitives: a coastline polygon
 (warped with smooth noise), island polygons, a range polyline with pass circles,
 peak massifs and hill ellipses. Rivers and lakes are polylines; a lattice edge
 is listed as a crossing when the segment between its two land mileposts properly
@@ -77,7 +78,7 @@ Saffrenne saffron).
 each supplied by 1–4 cities.
 
 ## Contracts
-`gen/contracts.mjs` computes, for every (city, good) pair where the city does not
+`gen/contracts.ts` computes, for every (city, good) pair where the city does not
 supply the good, the nearest supplier by
 `raw = 1 + 0.85·hops + 0.2·buildCost + scarcity`, where *hops* is the lattice
 distance (a ferry counts as 6), *buildCost* the cheapest build route using the
@@ -89,9 +90,12 @@ selection is weighted towards capitals and against over-used goods/cities.
 Current deck: payouts 8–57, median ~25.
 
 ## Events
-5 strikes (coastal, inland, all, Lanterncoast, Sunmere), 4 floods (one per
-river), 4 blizzards (Thornspine ×2, Corran, Ambermarch), 4 gales (N, E, W, S),
-3 derailments (capital groups, radius 3), 1 windfall tax.
+5 strikes (coastal, inland, all, Lanterncoast, Sunmere), 5 floods (one per
+river plus Mirrow Water), 4 blizzards (Thornspine ×2, Corran, Ambermarch), 4 gales (N, E, W, S),
+3 derailments (capital groups, radius 3), 1 windfall tax (bands in `rules.taxBands`: ƒ0/10/15/20/25M at cash ≥ 0/50/100/150/200).
+"Coastal" means a land milepost adjacent to sea or the map edge; a gale closes only
+ferries with a port inside its zone; derailment radius counts from any milepost of
+the named capitals' clusters.
 
 ## Map preview
 `@` capital centre, `T` town, `v` village, `F` ferry port, `.` plain,

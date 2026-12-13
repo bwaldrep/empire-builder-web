@@ -1,8 +1,8 @@
-import type { GoodDef } from '../engine/types';
+import type { GoodDef } from '../engine/types.ts';
 
 /**
  * Trade goods of Meridia. Suppliers are listed on each city in map.ts
- * (see gen/meridia.mjs). Luxury goods have a smaller shared supply (3).
+ * (see gen/meridia.ts). Luxury goods have a smaller shared supply (3).
  */
 export const goods: GoodDef[] = [
   { id: 'grain', name: 'Grain', icon: '🌾', supply: 4 },

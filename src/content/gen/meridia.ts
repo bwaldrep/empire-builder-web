@@ -1,9 +1,18 @@
 // Hand-placed shape primitives describing the fictional continent of Meridia.
 // `buildMeridia()` rasterises them onto the milepost lattice and returns a plain
 // MapDef-shaped object (see src/engine/types.ts). Fully deterministic.
+import type { CityKind } from '../../engine/types.ts';
 import {
   neighbours, pos, hexDist, pointInPoly, distToPolyline, physDist, crossesPolyline, hash2,
-} from './lattice.mjs';
+} from './lattice.ts';
+import type { Cell, Pt } from './lattice.ts';
+
+export interface CityDesign { id: string; name: string; kind: CityKind; at: Cell; supplies: string[] }
+export interface WaterDesign { id: string; name: string; line: Pt[] }
+export interface FerryDesign { id: string; name: string; ends: [Cell, Cell]; cost: number }
+export interface RegionDesign { id: string; name: string; seeds: Pt[] }
+export interface WaterOut { id: string; name: string; kind: 'river' | 'lake'; edges: [Cell, Cell][] }
+export type Grid = string[][];
 
 export const COLS = 44;
 export const ROWS = 52;
@@ -11,7 +20,7 @@ export const ROWS = 52;
 // ------------------------------------------------------------------ coastline
 // Coordinates are design space: x = column (+0.5 on odd rows), y = row.
 
-const MAINLAND = [
+const MAINLAND: Pt[] = [
   // north coast, west to east, with the Bay of Lanterns cutting south
   [4.5, 6], [8, 3.6], [12, 2.6], [16, 3.2], [18.6, 5],
   [19.6, 8.4], [21.4, 11.6], [24, 11.8], [25.8, 9], [26.4, 5.2],
@@ -30,7 +39,7 @@ const MAINLAND = [
   [1.8, 28], [1.6, 23.4], [2.8, 19], [1.8, 14.4], [2.4, 10], [3.4, 7.6],
 ];
 
-const ISLANDS = {
+const ISLANDS: Record<string, Pt[]> = {
   // Isle of Vey, off the north-east cape
   vey: [[38.2, 1.2], [41.6, 1.4], [43, 3.6], [42.4, 6.6], [39.8, 7], [38, 4.6]],
   // Sallow Isle, off the southern coast
@@ -40,20 +49,20 @@ const ISLANDS = {
 // ------------------------------------------------------------------ relief
 
 /** The Thornspine: the great diagonal range splitting Meridia NW→SE. */
-const THORNSPINE = [[7.6, 12.4], [11.6, 15.4], [15.6, 18.6], [19.6, 22.4], [23.4, 26.2], [27, 30.4], [29.6, 35.4], [30.6, 39]];
+const THORNSPINE: Pt[] = [[7.6, 12.4], [11.6, 15.4], [15.6, 18.6], [19.6, 22.4], [23.4, 26.2], [27, 30.4], [29.6, 35.4], [30.6, 39]];
 /** Passes through the Thornspine (peaks lowered to hills). */
-const PASSES = [
+const PASSES: { name: string; at: Pt; r: number }[] = [
   { name: 'Kestrel Gap', at: [13.6, 17.2], r: 1.6 },
   { name: 'Saddle of Orrow', at: [21.6, 24.2], r: 1.6 },
   { name: 'Lowmere Pass', at: [28.4, 33.2], r: 1.5 },
 ];
 /** Isolated peak massifs. */
-const MASSIFS = [
+const MASSIFS: { name: string; at: Pt; r: number }[] = [
   { name: 'Ember Fells', at: [36.4, 33.6], r: 1.6 },
   { name: 'Hob Crag', at: [5.4, 43], r: 1.0 },
 ];
 /** Hill country (ellipses: centre, rx, ry). */
-const HILLS = [
+const HILLS: { name: string; at: Pt; rx: number; ry: number }[] = [
   { name: 'Bramble Downs', at: [20.5, 38.5], rx: 4.6, ry: 4.2 },
   { name: 'Corran Heights', at: [5.6, 40.5], rx: 2.4, ry: 5.2 },
   { name: 'Wold of Aster', at: [7, 9], rx: 3.4, ry: 2.6 },
@@ -64,13 +73,13 @@ const HILLS = [
 
 // ------------------------------------------------------------------ water
 
-export const RIVERS = [
+export const RIVERS: WaterDesign[] = [
   { id: 'sable', name: 'River Sable', line: [[16.3, 20.1], [12.9, 22.3], [9.1, 21.3], [5.1, 22.7], [0.7, 22.1]] },
   { id: 'ambrel', name: 'River Ambrel', line: [[21.3, 21.7], [23.1, 18.1], [20.9, 14.7], [22.7, 10.3]] },
   { id: 'tessaly', name: 'River Tessaly', line: [[27.3, 28.3], [31.1, 27.7], [35.3, 29.3], [38.1, 31.3], [42.7, 31.7]] },
   { id: 'wend', name: 'River Wend', line: [[24.7, 30.1], [21.3, 33.3], [17.9, 37.7], [18.7, 42.1], [17.3, 47.3]] },
 ];
-export const LAKES = [
+export const LAKES: WaterDesign[] = [
   { id: 'mirrow', name: 'Mirrow Water', line: [[27.7, 14.3], [30.3, 15.1], [33.1, 17.1]] },
   { id: 'ondine', name: 'Lake Ondine', line: [[7.3, 26.3], [9.7, 28.1], [11.1, 31.3]] },
 ];
@@ -78,7 +87,7 @@ export const LAKES = [
 // ------------------------------------------------------------------ cities
 // [col, row] are lattice coordinates.
 
-export const CITIES = [
+export const CITIES: CityDesign[] = [
   // Capitals (7-milepost clusters) — supply 0–1 goods each
   { id: 'aurellis', name: 'Aurellis', kind: 'capital', at: [12, 7], supplies: ['glass'] },
   { id: 'quillonne', name: 'Quillonne', kind: 'capital', at: [31, 6], supplies: [] },
@@ -129,7 +138,7 @@ export const CITIES = [
 ];
 
 /** Regions for events: seed points (nearest wins) + the Thornspine corridor. */
-export const REGIONS = [
+export const REGIONS: RegionDesign[] = [
   { id: 'N', name: 'Lanterncoast', seeds: [[14, 7], [27, 8]] },
   { id: 'E', name: 'Ambermarch', seeds: [[36, 12], [37, 24], [40, 4]] },
   { id: 'H', name: 'Thornspine Highlands', seeds: [] },
@@ -139,7 +148,7 @@ export const REGIONS = [
 ];
 const HIGHLAND_WIDTH = 3.2;
 
-export const FERRIES = [
+export const FERRIES: FerryDesign[] = [
   { id: 'lanternbay', name: 'Lantern Bay Ferry', ends: [[18, 5], [26, 5]], cost: 8 },
   { id: 'veypacket', name: 'Vey Packet', ends: [[33, 5], [39, 5]], cost: 8 },
   { id: 'gullwater', name: 'Gullwater Crossing', ends: [[39, 18], [38, 24]], cost: 6 },
@@ -150,7 +159,7 @@ export const FERRIES = [
 // ------------------------------------------------------------------ rasterise
 
 /** Smooth value noise in [0,1) (bilinear over a coarse hash lattice). */
-function valueNoise(x, y, scale, salt) {
+function valueNoise(x: number, y: number, scale: number, salt: number): number {
   const gx = x / scale, gy = y / scale;
   const x0 = Math.floor(gx), y0 = Math.floor(gy);
   const fx = gx - x0, fy = gy - y0;
@@ -160,14 +169,14 @@ function valueNoise(x, y, scale, salt) {
   return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
 }
 /** Displace a sample point so polygon edges become an organic coastline. */
-function coastWarp([x, y]) {
+function coastWarp([x, y]: Pt): Pt {
   return [x + (valueNoise(x, y, 3.6, 11) - 0.5) * 3.2, y + (valueNoise(x, y, 3.6, 23) - 0.5) * 3.2];
 }
 
-export function buildTerrain() {
-  const grid = [];
+export function buildTerrain(): Grid {
+  const grid: Grid = [];
   for (let r = 0; r < ROWS; r++) {
-    const row = [];
+    const row: string[] = [];
     for (let c = 0; c < COLS; c++) {
       const p = pos(c, r);
       const q = coastWarp(p);
@@ -203,13 +212,13 @@ export function buildTerrain() {
   return grid;
 }
 
-export function preview(grid, marks = {}) {
+export function preview(grid: Grid, marks: Record<number, string> = {}): string {
   return grid.map((row, r) => (r % 2 ? ' ' : '') + row.map((ch, c) => marks[r * COLS + c] ?? (ch === ' ' ? '~' : ch)).join(' ')).join('\n');
 }
 
 export { hexDist, crossesPolyline };
 
-export function buildRegions(grid) {
+export function buildRegions(grid: Grid): Grid {
   return grid.map((row, r) => row.map((ch, c) => {
     if (ch === ' ') return ' ';
     const p = pos(c, r);
@@ -223,10 +232,10 @@ export function buildRegions(grid) {
   }));
 }
 
-const id = (c, r) => r * COLS + c;
+const id = (c: number, r: number): number => r * COLS + c;
 
 /** Every lattice edge (each once) as [[c1,r1],[c2,r2]]. */
-function* latticeEdges() {
+function* latticeEdges(): Generator<[Cell, Cell]> {
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     for (const [nc, nr] of neighbours(c, r, COLS, ROWS)) {
       if (id(nc, nr) > id(c, r)) yield [[c, r], [nc, nr]];
@@ -238,10 +247,14 @@ function* latticeEdges() {
  * Rasterise everything and validate design invariants. Returns
  * { map (MapDef-shaped, with [col,row] pairs still symbolic), grid, problems }.
  */
-export function buildMeridia() {
+export function buildMeridia(): {
+  grid: Grid;
+  problems: string[];
+  map: { regionGrid: Grid; regions: { id: string; name: string }[]; cities: CityDesign[]; water: WaterOut[]; ferries: FerryDesign[] };
+} {
   const grid = buildTerrain();
-  const problems = [];
-  const land = (c, r) => r >= 0 && r < ROWS && c >= 0 && c < COLS && grid[r][c] !== ' ';
+  const problems: string[] = [];
+  const land = (c: number, r: number): boolean => r >= 0 && r < ROWS && c >= 0 && c < COLS && grid[r][c] !== ' ';
 
   // cities
   for (const city of CITIES) {
@@ -265,14 +278,15 @@ export function buildMeridia() {
   for (const f of FERRIES) for (const [c, r] of f.ends) if (!land(c, r)) problems.push(`ferry ${f.id} end (${c},${r}) is water`);
 
   // water crossings
-  const capitalCells = new Set();
+  const capitalCells = new Set<number>();
   for (const city of CITIES) if (city.kind === 'capital') {
     capitalCells.add(id(...city.at));
     for (const [nc, nr] of neighbours(city.at[0], city.at[1], COLS, ROWS)) capitalCells.add(id(nc, nr));
   }
-  const water = [];
-  for (const w of [...RIVERS.map((x) => ({ ...x, kind: 'river' })), ...LAKES.map((x) => ({ ...x, kind: 'lake' }))]) {
-    const edges = [];
+  const water: WaterOut[] = [];
+  const all = [...RIVERS.map((x) => ({ ...x, kind: 'river' as const })), ...LAKES.map((x) => ({ ...x, kind: 'lake' as const }))];
+  for (const w of all) {
+    const edges: [Cell, Cell][] = [];
     for (const [a, b] of latticeEdges()) {
       if (!land(...a) || !land(...b)) continue;
       if (!crossesPolyline(pos(...a), pos(...b), w.line)) continue;

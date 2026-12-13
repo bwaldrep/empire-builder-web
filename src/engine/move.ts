@@ -5,10 +5,10 @@
  * milepost affected by a blizzard (hills/peaks in the region) or a gale (within
  * N of the coast in the region) costs 2 movement points instead of 1.
  */
-import { edgeBuildCost, ferryOwners, playersTouching } from './build';
-import { activeGales, blizzardRegions, isFerryClosed, log } from './cards';
-import { edgeKey, ferryBetween, getMapIndex, isClusterEdge, isValidMilepost, areAdjacent } from './map';
-import type { GameContent, GameState, MilepostId } from './types';
+import { edgeBuildCost, ferryOwners, playersTouching } from './build.ts';
+import { activeGales, blizzardRegions, isFerryClosed, log } from './cards.ts';
+import { edgeKey, ferryBetween, getMapIndex, isClusterEdge, isValidMilepost, areAdjacent } from './map.ts';
+import type { GameContent, GameState, MilepostId } from './types.ts';
 
 // ------------------------------------------------------------ Min-heap
 
@@ -363,7 +363,7 @@ function findMovePath(content: GameContent, state: GameState, player: number, fr
 
 function findBuildPath(content: GameContent, state: GameState, player: number, from: MilepostId, to: MilepostId) {
   const idx = getMapIndex(content.map);
-  const touching = playersTouching(state);
+  const touching = playersTouching(state, content);
   const W = 1000;
   const best = new Float64Array(idx.size).fill(Infinity);
   const prev = new Int32Array(idx.size).fill(-1);
@@ -393,7 +393,7 @@ function findBuildPath(content: GameContent, state: GameState, player: number, f
 
 /** Total build cost of the un-built segments along a path (null if any segment is illegal). */
 export function pathBuildCost(content: GameContent, state: GameState, player: number, path: MilepostId[]): number | null {
-  const touching = playersTouching(state);
+  const touching = playersTouching(state, content);
   let total = 0;
   for (let i = 0; i + 1 < path.length; i++) {
     const c = edgeBuildCost(content, state, player, path[i], path[i + 1], touching);

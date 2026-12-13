@@ -3,9 +3,9 @@
  * paints. Never computes rules — the scene is assembled by the Game screen
  * from engine results.
  */
-import type { GameContent, GameState, MilepostId } from '../../engine/types';
-import { paletteFor, traceShape } from '../palette';
-import { type MapModel, S } from './geometry';
+import type { GameContent, GameState, MilepostId } from '../../engine/types.ts';
+import { paletteFor, traceShape } from '../palette.ts';
+import { type MapModel, S } from './geometry.ts';
 
 export interface Camera {
   /** CSS px per world unit. */

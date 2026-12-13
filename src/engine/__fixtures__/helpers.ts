@@ -1,6 +1,6 @@
-import { applyAction, createGame, edgeKey } from '../index';
-import type { Action, GameState, MilepostId } from '../types';
-import { tinyContent, twoPlayers } from './tiny';
+import { applyAction, createGame, edgeKey } from '../index.ts';
+import type { Action, GameState, MilepostId } from '../types.ts';
+import { tinyContent, twoPlayers } from './tiny.ts';
 
 export const C = tinyContent;
 
@@ -66,4 +66,19 @@ export function resetTurn(state: GameState, player: number): void {
     buildStarted: false,
     acted: false,
   };
+}
+
+/** Put `ids` on top of the deck so they are drawn in the given order (removes them elsewhere). */
+export function stackDeck(state: GameState, ids: number[]): void {
+  const set = new Set(ids);
+  state.deck = state.deck.filter((x) => !set.has(x));
+  state.discard = state.discard.filter((x) => !set.has(x));
+  for (const p of state.players) p.hand = p.hand.filter((x) => !set.has(x));
+  state.deck.push(...[...ids].reverse());
+}
+
+/** Contract ids not currently in any hand. */
+export function freeContracts(state: GameState): number[] {
+  const held = new Set(state.players.flatMap((p) => p.hand));
+  return C.contracts.map((c) => c.id).filter((x) => !held.has(x));
 }

@@ -5,7 +5,7 @@
  * This module holds NO game rules — only positions and lookups for drawing
  * and hit-testing.
  */
-import type { CityDef, GameContent, MilepostId, Terrain } from '../../engine/types';
+import type { CityDef, GameContent, MilepostId, Terrain } from '../../engine/types.ts';
 
 /** World units between adjacent mileposts. */
 export const S = 10;
