@@ -1,39 +1,33 @@
 // AI-vs-AI simulation.
-// Usage: node scripts/sim.ts [games=10] [players=2] [roundCap=300] [seed0=1] [contentId]
+// Usage: node scripts/sim.ts [games=10] [players=2] [roundCap=300] [seed0=1] [contentId=default]
 // Env overrides for balance experiments (content files are not touched):
 //   WIN_CASH=300  PAYOUT_MULT=1.2  SIM_VERBOSE=1  AI_TUNE='{"buildCharge":0.6}'
 // Prints one line per game and aggregate stats. Not type-checked (Node globals).
-import { existsSync } from 'node:fs';
 import { applyAction, connectedCapitals, createGame } from '../src/engine/index.ts';
-import { meridia } from '../src/content/index.ts';
+import { contentPacks, defaultContentId, getContent } from '../src/content/registry.ts';
 import { chooseTurn } from '../src/ai/bot.ts';
 import { TUNE } from '../src/ai/planner.ts';
 
 // AI_TUNE='{"buildCharge":0.6}' overrides strategy constants for experiments.
 if (process.env.AI_TUNE) Object.assign(TUNE, JSON.parse(process.env.AI_TUNE));
 
-let base = meridia;
-const registryPath = new URL('../src/content/registry.ts', import.meta.url);
-let registry = null;
-if (existsSync(registryPath)) registry = await import(registryPath.href);
-const contentId = process.argv[6] ?? registry?.defaultContentId ?? meridia.map.id;
-if (registry?.getContent) base = registry.getContent(contentId) ?? (contentId === meridia.map.id ? meridia : null);
-else if (contentId !== meridia.map.id) base = null;
+const contentId = process.argv[6] ?? defaultContentId;
+const base = getContent(contentId);
 if (!base) {
-  console.error(`Unknown content id "${contentId}"`);
+  console.error(`Unknown content id "${contentId}". Registered: ${Object.keys(contentPacks).join(', ')}`);
   process.exit(1);
 }
-const winCash = process.env.WIN_CASH ? Number(process.env.WIN_CASH) : base.rules.winCash;
+// WIN_CASH is passed as NewGameOptions.winCash (the "game length" option), not patched into rules.
+const winCash = process.env.WIN_CASH ? Number(process.env.WIN_CASH) : undefined;
 const mult = process.env.PAYOUT_MULT ? Number(process.env.PAYOUT_MULT) : 1;
 const content =
-  winCash === base.rules.winCash && mult === 1
+  mult === 1
     ? base
     : {
         ...base,
-        rules: { ...base.rules, winCash },
         contracts: base.contracts.map((c) => ({ ...c, demands: c.demands.map((d) => ({ ...d, payout: Math.round(d.payout * mult) })) })),
       };
-console.log(`content ${contentId}, winCash ${winCash}, payout x${mult}`);
+console.log(`content ${contentId}, winCash ${winCash ?? base.rules.winCash}, payout x${mult}`);
 
 const games = Number(process.argv[2] ?? 10);
 const nPlayers = Number(process.argv[3] ?? 2);
@@ -41,11 +35,14 @@ const roundCap = Number(process.argv[4] ?? 300);
 const seed0 = Number(process.argv[5] ?? 1);
 const verbose = process.env.SIM_VERBOSE === '1';
 
+/** applyAction micro benchmark (all actions replayed by the sim). */
+const bench = { ms: 0, n: 0 };
+
 const colors = ['#c33', '#33c', '#3a3', '#c90', '#909', '#099'];
 
 function playGame(seed) {
   const players = Array.from({ length: nPlayers }, (_, i) => ({ name: `AI${i + 1}`, color: colors[i], kind: 'ai' }));
-  let s = createGame(content, { seed, players });
+  let s = createGame(content, { seed, players, winCash });
   const stats = players.map(() => ({ deliveries: 0, discards: 0, stalls: 0, turns: 0, ms: 0, maxMs: 0, upgrades: 0, payout: 0 }));
   let illegal = 0;
   let playerTurns = 0;
@@ -66,7 +63,10 @@ function playGame(seed) {
       console.log(`  !! seed ${seed} turn ${s.turn.number}: bad action list`, JSON.stringify(actions));
     }
     for (const a of actions) {
+      const ta = performance.now();
       const r = applyAction(content, s, a);
+      bench.ms += performance.now() - ta;
+      bench.n++;
       if (!r.ok) {
         illegal++;
         console.log(`  !! seed ${seed} turn ${s.turn.number} P${p}: illegal ${a.type}: ${r.error}`);
@@ -90,8 +90,6 @@ function playGame(seed) {
       if (!progress) st.stalls++;
     }
     if (verbose) console.log(`  t${s.turn.number} P${p} cash ${cash0}->${s.players[p].cash} ${actions.map((a) => a.type).join(',')}`);
-    // Keep the log from growing without bound (sim only).
-    if (s.log.length > 200) s = { ...s, log: s.log.slice(-50) };
     playerTurns++;
   }
   const rounds = Math.ceil(playerTurns / nPlayers);
@@ -122,6 +120,7 @@ console.log(`avg deliveries/player ${avg(allStats.map((s) => s.deliveries)).toFi
 console.log(`stall turns ${allStats.reduce((a, s) => a + s.stalls, 0)} of ${totalTurns} (${((100 * allStats.reduce((a, s) => a + s.stalls, 0)) / totalTurns).toFixed(1)}%)`);
 console.log(`illegal ${results.reduce((a, r) => a + r.illegal, 0)}`);
 console.log(`ms/turn avg ${(allStats.reduce((a, s) => a + s.ms, 0) / totalTurns).toFixed(1)}, max ${Math.max(...allStats.map((s) => s.maxMs)).toFixed(0)}`);
+console.log(`applyAction: ${bench.n} calls, ${((1000 * bench.ms) / Math.max(1, bench.n)).toFixed(1)} µs/call avg`);
 const wins = new Map();
 for (const r of fin) wins.set(r.s.winner, (wins.get(r.s.winner) ?? 0) + 1);
 console.log(`wins by seat id: ${[...wins.entries()].map(([k, v]) => `P${k}:${v}`).join(' ')}`);

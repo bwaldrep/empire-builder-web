@@ -208,6 +208,11 @@ export interface RulesConfig {
    * (e.g. 0:0, 50:10, 100:15, 150:20, 200:25).
    */
   taxBands: { minCash: number; tax: number }[];
+  /**
+   * Allowed amounts (ƒM) for the `quizBonus` action (learning mode: a correct
+   * geography answer at the start of a turn). Default [1, 2].
+   */
+  quizBonusOptions?: number[];
 }
 
 export interface GameContent {
@@ -272,6 +277,8 @@ export interface TurnState {
    * `discardHand` is only legal while this is false. Optional for backward compat.
    */
   acted?: boolean;
+  /** True once the player has claimed a quiz bonus this turn. Optional for backward compat. */
+  quizBonus?: boolean;
 }
 
 export type Phase = 'initialBuild' | 'play' | 'gameOver';
@@ -305,7 +312,15 @@ export interface GameState {
   supply: Record<string, number>;
   activeEvents: ActiveEvent[];
   winner: number | null;
+  /**
+   * Most recent log entries (the engine keeps at most LOG_LIMIT; the rules never read it).
+   */
   log: LogEntry[];
+  /**
+   * Cash needed to win in this game (the "game length" option). Optional for
+   * old saves: when absent, `content.rules.winCash` applies (see `winCashOf`).
+   */
+  winCash?: number;
 }
 
 // ------------------------------------------------------------------ Actions
@@ -320,6 +335,8 @@ export type Action =
   | { type: 'deliver'; player: number; cardId: number; demandIndex: 0 | 1 | 2 }
   | { type: 'dump'; player: number; goodId: string }
   | { type: 'discardHand'; player: number }
+  /** Learning mode: bonus for a correct quiz answer; first thing in a turn, once per turn. Never used by the AI. */
+  | { type: 'quizBonus'; player: number; amount: number }
   | { type: 'endTurn'; player: number };
 
 export type ActionResult =
@@ -333,6 +350,8 @@ export interface NewGameOptions {
   /** Optional creation timestamp supplied by the caller (engine never reads the clock; default 0). */
   createdAt?: number;
   players: { name: string; color: string; kind: PlayerKind }[];
+  /** Cash target to win (game length); default `rules.winCash`. Stored as `GameState.winCash`. */
+  winCash?: number;
 }
 
 /**
@@ -346,4 +365,5 @@ export interface NewGameOptions {
  *     findPath(content, state, player, from, to, mode: 'move'|'build'): MilepostId[] | null
  *     deliverableDemands(content, state, player): { cardId, demandIndex, demand }[]
  *     connectedCapitals(content, state, player): string[]
+ *     winCashOf(content, state): number   // effective cash target for this game
  */
