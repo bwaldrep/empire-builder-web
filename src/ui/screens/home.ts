@@ -1,0 +1,61 @@
+import { listSaves } from '../../storage/index.ts';
+import type { SaveMeta } from '../../storage/index.ts';
+import { logo } from '../components/common.ts';
+import { h, mount } from '../dom.ts';
+import type { Nav } from '../nav.ts';
+import { getSettings } from '../settings.ts';
+import { DEFAULT_SETUP } from './new-game.ts';
+
+function describeSetup(): string {
+  const setup = getSettings().lastSetup ?? DEFAULT_SETUP;
+  const humans = setup.filter((s) => s.kind === 'human').length;
+  const ais = setup.length - humans;
+  if (humans === 1) return `You vs ${ais} AI`;
+  return `${humans} players${ais ? ` + ${ais} AI` : ''}`;
+}
+
+export function homeScreen(root: HTMLElement, nav: Nav): () => void {
+  let alive = true;
+  const menu = h('nav', { class: 'home-menu' });
+  const render = (latest: SaveMeta | null) => {
+    mount(
+      menu,
+      latest &&
+        h(
+          'button',
+          { class: 'btn btn-primary btn-big', onclick: () => nav.openGame(latest.id) },
+          'Continue',
+          h('span', { class: 'btn-sub' }, `${latest.name} · ${latest.phase === 'initialBuild' ? 'opening' : `turn ${latest.turn}`}`),
+        ),
+      h(
+        'button',
+        {
+          class: `btn btn-big${latest ? '' : ' btn-primary'}`,
+          onclick: () => nav.startGame(getSettings().lastSetup ?? DEFAULT_SETUP),
+        },
+        'Quick game',
+        h('span', { class: 'btn-sub' }, describeSetup()),
+      ),
+      h('div', { class: 'row-2' }, h('button', { class: 'btn', onclick: nav.newGame }, 'New game…'), h('button', { class: 'btn', onclick: nav.load }, 'Load')),
+      h('div', { class: 'row-2' }, h('button', { class: 'btn', onclick: nav.rules }, 'Rules'), h('button', { class: 'btn', onclick: nav.settings }, 'Settings')),
+    );
+  };
+  render(null);
+  listSaves().then(
+    (s) => alive && render(s.find((m) => m.phase !== 'gameOver') ?? null),
+    () => undefined,
+  );
+  mount(
+    root,
+    h(
+      'main',
+      { class: 'screen home' },
+      h('div', { class: 'home-hero' }, logo(104), h('h1', { class: 'title' }, 'Chalkline Rails'), h('p', { class: 'tagline' }, 'Draw track. Haul goods. Link the capitals.')),
+      menu,
+      h('p', { class: 'fineprint' }, 'Plays offline. Games are saved on this device only.'),
+    ),
+  );
+  return () => {
+    alive = false;
+  };
+}

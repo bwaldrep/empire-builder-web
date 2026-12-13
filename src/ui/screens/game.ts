@@ -1,0 +1,521 @@
+/**
+ * Game screen: top bar, full-bleed map, contextual action bar and a tabbed
+ * bottom sheet. All rule decisions come from the engine; this file only
+ * turns taps into previews and Actions.
+ */
+import { buildCost, deliverableDemands, findPath, pickupableGoods, reachable } from '../../engine/index.ts';
+import type { GameContent, GameState, MilepostId } from '../../engine/types.ts';
+import { exportGame } from '../../storage/index.ts';
+import { playerChip } from '../components/common.ts';
+import { toast } from '../components/toasts.ts';
+import { h, mount } from '../dom.ts';
+import type { Child } from '../dom.ts';
+import { contractById, money, safe } from '../engine-helpers.ts';
+import type { MapScene } from '../map/draw.ts';
+import { edgeKeyOf, mapModel } from '../map/geometry.ts';
+import { MapCanvas } from '../map/MapCanvas.ts';
+import type { Nav } from '../nav.ts';
+import { actionsPanel, cityStrip, contractsPanel, logPanel, trainPanel } from '../panels/panels.ts';
+import type { DemandRef, Mode } from '../panels/panels.ts';
+import { getSettings, onSettings } from '../settings.ts';
+import { GameStore } from '../store.ts';
+import { gameOverCard, handOffCover } from './overlays.ts';
+import { rulesBody } from './rules.ts';
+
+type Tab = 'contracts' | 'train' | 'actions' | 'log';
+
+interface Pending {
+  kind: 'build' | 'ferry' | 'move' | 'place';
+  path: MilepostId[];
+  ok: boolean;
+  note: string;
+  label: string;
+  ferryId?: string;
+}
+
+const TABS: [Tab, string][] = [
+  ['contracts', 'Contracts'],
+  ['train', 'Train'],
+  ['actions', 'Actions'],
+  ['log', 'Log'],
+];
+
+export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, saveId: string, initial: GameState): () => void {
+  const store = new GameStore(content, saveId, initial);
+  const model = mapModel(content);
+  const rules = content.rules;
+  const map = new MapCanvas(content);
+
+  const humansOf = (s: GameState) => s.players.filter((p) => p.kind === 'human');
+  const firstHumans = humansOf(initial);
+  const ui = {
+    tab: 'contracts' as Tab,
+    sheetOpen: true,
+    mode: 'move' as Mode,
+    buildStart: null as MilepostId | null,
+    pending: null as Pending | null,
+    selDemand: null as DemandRef | null,
+    menu: false,
+    rules: false,
+    overDismissed: false,
+    turnKey: '',
+    // Hot-seat privacy: the cover shows only when control passes between two *different* humans.
+    lastHuman: (firstHumans.length === 1 ? firstHumans[0].id : null) as number | null,
+  };
+
+  // ------------------------------------------------------------ derived state
+  const derive = () => {
+    const state = store.state;
+    const cur = state.turn.player;
+    const me = state.players[cur];
+    const humans = humansOf(state);
+    const over = state.phase === 'gameOver';
+    const isHumanTurn = me.kind === 'human' && !over;
+    const needHandOff = getSettings().handOffScreen && humans.length > 1 && isHumanTurn && ui.lastHuman !== cur;
+    if (isHumanTurn && !needHandOff) ui.lastHuman = cur;
+    const viewer: number | null = isHumanTurn ? (needHandOff ? null : cur) : ui.lastHuman;
+    const canAct = isHumanTurn && !needHandOff && !store.aiBusy;
+    const lock: 'initial' | 'place' | null =
+      state.phase === 'initialBuild' ? 'initial' : state.phase === 'play' && me.position == null ? 'place' : null;
+    const effMode: Mode | 'place' = lock === 'initial' ? 'build' : lock === 'place' ? 'place' : ui.mode;
+    const reach =
+      canAct && effMode === 'move' && me.position != null
+        ? safe(() => reachable(content, state, cur), new Map<MilepostId, { cost: number; fee: number }>())
+        : null;
+    const cityHere = me.position != null ? model.cityAt.get(me.position) : undefined;
+    const deliverable: DemandRef[] =
+      viewer === cur && state.phase === 'play' && cityHere
+        ? safe(() => deliverableDemands(content, state, cur), []).map((d) => ({ cardId: d.cardId, demandIndex: d.demandIndex }))
+        : [];
+    const pickupable = canAct && cityHere ? safe(() => pickupableGoods(content, state, cur), []) : [];
+    const movesLeft = Math.max(0, state.turn.speed - state.turn.moved);
+    const budgetLeft = Math.max(0, rules.buildBudgetPerTurn - state.turn.spent);
+    return { state, cur, me, over, needHandOff, viewer, canAct, lock, effMode, reach, cityHere, deliverable, pickupable, movesLeft, budgetLeft };
+  };
+  let d = derive();
+
+  // ------------------------------------------------------------------ actions
+  const commit = (p: Pending) => {
+    if (!p.ok) return;
+    const cur = store.state.turn.player;
+    const end = p.path[p.path.length - 1];
+    if (p.kind === 'build') {
+      if (store.dispatch({ type: 'build', player: cur, path: p.path }).ok) {
+        ui.buildStart = end;
+        ui.pending = null;
+      }
+    } else if (p.kind === 'ferry' && p.ferryId) {
+      if (store.dispatch({ type: 'buildFerry', player: cur, ferryId: p.ferryId }).ok) {
+        ui.buildStart = end;
+        ui.pending = null;
+      }
+    } else if (p.kind === 'move') {
+      if (store.dispatch({ type: 'move', player: cur, path: p.path }).ok) ui.pending = null;
+    } else if (p.kind === 'place') {
+      if (store.dispatch({ type: 'placeTrain', player: cur, at: end }).ok) {
+        ui.pending = null;
+        ui.mode = 'move';
+      }
+    }
+    schedule();
+  };
+
+  const propose = (p: Pending) => {
+    if (p.ok && !getSettings().confirmBeforeCommit) commit(p);
+    else {
+      ui.pending = p;
+      schedule();
+    }
+  };
+
+  const onTap = (id: MilepostId | null) => {
+    d = derive();
+    const { state, cur, me, effMode, budgetLeft, reach, movesLeft } = d;
+    if (!d.canAct) return;
+    if (id == null) {
+      ui.pending = null;
+      return schedule();
+    }
+    if (effMode === 'place') {
+      const city = model.cityAt.get(id);
+      if (!city) return toast('Tap a city on your track to place your train');
+      return propose({ kind: 'place', path: [id], ok: true, note: `Start your train in ${city.name}`, label: 'Start here' });
+    }
+    if (effMode === 'build') {
+      const start = ui.buildStart;
+      if (start == null || (id === start && !ui.pending)) {
+        ui.buildStart = id === start ? null : id;
+        ui.pending = null;
+        return schedule();
+      }
+      if (id === start) {
+        ui.pending = null;
+        return schedule();
+      }
+      const ferry = content.map.ferries.find(
+        (f) => (f.ends[0] === start && f.ends[1] === id) || (f.ends[1] === start && f.ends[0] === id),
+      );
+      if (ferry) {
+        const ok = ferry.cost <= budgetLeft && ferry.cost <= me.cash;
+        return propose({
+          kind: 'ferry',
+          ferryId: ferry.id,
+          path: [start, id],
+          ok,
+          label: money(ferry.cost),
+          note: ok ? `Build the ${ferry.name} ferry for ${money(ferry.cost)}` : `${ferry.name} costs ${money(ferry.cost)} — over budget`,
+        });
+      }
+      const path = safe(() => findPath(content, state, cur, start, id, 'build'), null);
+      if (!path || path.length < 2) {
+        ui.pending = null;
+        toast('No buildable route from the selected start', 'error');
+        return schedule();
+      }
+      let cost = 0;
+      let segs = 0;
+      let bad = false;
+      for (let i = 1; i < path.length; i++) {
+        const a = path[i - 1];
+        const b = path[i];
+        if (state.track[edgeKeyOf(a, b)] !== undefined) continue;
+        const c = safe(() => buildCost(content, state, cur, a, b), null);
+        if (c == null) {
+          bad = true;
+          break;
+        }
+        cost += c;
+        if (c > 0) segs++;
+      }
+      const tooMuch = cost > budgetLeft || cost > me.cash;
+      return propose({
+        kind: 'build',
+        path,
+        ok: !bad && !tooMuch,
+        label: bad ? 'blocked' : money(cost),
+        note: bad
+          ? 'That route crosses a segment you cannot build now'
+          : tooMuch
+            ? `${money(cost)} — over this turn's budget (${money(Math.min(budgetLeft, me.cash))} left)`
+            : `Build ${segs} segment${segs === 1 ? '' : 's'} for ${money(cost)} · ${money(budgetLeft - cost)} left after`,
+      });
+    }
+    // move
+    const pos = me.position;
+    if (pos == null || id === pos) {
+      ui.pending = null;
+      return schedule();
+    }
+    let path = safe(() => findPath(content, state, cur, pos, id, 'move'), null);
+    if (!path || path.length < 2) {
+      ui.pending = null;
+      toast('No route along track to there', 'error');
+      return schedule();
+    }
+    const r = reach?.get(id);
+    if (r) {
+      const left = movesLeft - r.cost;
+      return propose({
+        kind: 'move',
+        path,
+        ok: true,
+        label: `${left} left`,
+        note: `Move ${r.cost}${r.fee ? ` · track fees ${money(r.fee)}` : ''} · ${left} moves left`,
+      });
+    }
+    let i = path.length - 1;
+    while (i > 0 && !reach?.has(path[i])) i--;
+    if (i > 0 && reach) {
+      const full = path.length - 1;
+      path = path.slice(0, i + 1);
+      const rr = reach.get(path[i])!;
+      return propose({
+        kind: 'move',
+        path,
+        ok: true,
+        label: 'partway',
+        note: `Too far (${full}) — move partway: ${rr.cost} moves${rr.fee ? `, fees ${money(rr.fee)}` : ''}`,
+      });
+    }
+    ui.pending = { kind: 'move', path, ok: false, label: 'too far', note: 'Out of moves for this turn' };
+    schedule();
+  };
+  map.onTap = onTap;
+
+  const focusCity = (cityId: string) => {
+    const c = model.cityById.get(cityId);
+    if (!c) return;
+    map.focus(c.milepost);
+    ui.sheetOpen = false;
+    schedule();
+  };
+  const locate = () => {
+    const p = store.state.players[d.viewer ?? d.cur].position;
+    if (p != null) map.focus(p);
+  };
+  const endTurn = () => {
+    store.dispatch({ type: 'endTurn', player: store.state.turn.player });
+  };
+
+  // ------------------------------------------------------------------- layout
+  const topbar = h('header', { class: 'topbar' });
+  const fab = h('button', { class: 'fab', 'aria-label': 'Centre on train', onclick: locate }, '⌖');
+  const mapArea = h('div', { class: 'map-area' }, map.el, fab);
+  const barEl = h('div', { class: 'bar-slot' });
+  const tabsEl = h('div', { class: 'sheet-tabs', role: 'tablist' });
+  const bodyEl = h('div', { class: 'sheet-body' });
+  const sheet = h('section', { class: 'sheet open' }, barEl, tabsEl, bodyEl);
+  const overlayEl = h('div', { class: 'overlay-slot' });
+  const screen = h('main', { class: 'screen game' }, topbar, mapArea, sheet, overlayEl);
+  mount(root, screen);
+
+  let lastOverlayKey = '';
+  let lastBodyTab: Tab | null = null;
+
+  const renderBar = (): Child => {
+    const { me, cur, canAct, cityHere, effMode, lock, budgetLeft, movesLeft, state } = d;
+    const p = ui.pending;
+    if (store.aiBusy) {
+      return h(
+        'div',
+        { class: 'ctx-bar' },
+        h('span', { class: 'ctx-text' }, playerChip(me, cur, true), ' is playing…'),
+        h('button', { class: 'btn btn-small', onclick: () => store.skipAi() }, 'Skip ›'),
+      );
+    }
+    if (canAct && p) {
+      return h(
+        'div',
+        { class: `ctx-bar${p.ok ? '' : ' ctx-bad'}` },
+        h('span', { class: 'ctx-text' }, p.note),
+        h('button', { class: 'btn btn-small btn-ghost', onclick: () => ((ui.pending = null), schedule()) }, 'Cancel'),
+        p.ok && h('button', { class: 'btn btn-small btn-primary', onclick: () => commit(p) }, 'Confirm'),
+      );
+    }
+    if (canAct && state.phase === 'play' && cityHere && effMode === 'move') {
+      return cityStrip({
+        content,
+        state,
+        city: cityHere,
+        deliverable: d.deliverable,
+        pickupable: d.pickupable,
+        onPickup: (g) => store.dispatch({ type: 'pickup', player: cur, goodId: g }),
+        onDeliver: (x) => store.dispatch({ type: 'deliver', player: cur, cardId: x.cardId, demandIndex: x.demandIndex }),
+      });
+    }
+    if (canAct && effMode === 'build') {
+      return h(
+        'div',
+        { class: 'ctx-bar ctx-hint' },
+        h('span', { class: 'ctx-text' }, `${ui.buildStart == null ? 'Build: tap a start milepost' : 'Now tap a destination'} · ${money(budgetLeft)} left`),
+        lock !== 'initial' && h('button', { class: 'btn btn-small btn-ghost', onclick: () => setMode('move') }, 'Move mode'),
+      );
+    }
+    if (canAct && effMode === 'place') {
+      return h('div', { class: 'ctx-bar ctx-hint' }, h('span', { class: 'ctx-text' }, 'Tap a city on your track to place your train'));
+    }
+    if (canAct && effMode === 'move' && state.phase === 'play') {
+      return h(
+        'div',
+        { class: 'ctx-bar ctx-hint' },
+        h('span', { class: 'ctx-text' }, `Move: tap a destination · ${movesLeft} moves left`),
+        h('button', { class: 'btn btn-small btn-ghost', onclick: () => setMode('build') }, 'Build mode'),
+      );
+    }
+    return null;
+  };
+
+  const setMode = (m: Mode) => {
+    ui.mode = m;
+    ui.pending = null;
+    schedule();
+  };
+
+  const renderBody = (): Child => {
+    const { state, viewer, canAct, cur, lock } = d;
+    switch (ui.tab) {
+      case 'contracts':
+        return contractsPanel({
+          content,
+          state,
+          viewer,
+          deliverable: d.deliverable,
+          selected: ui.selDemand,
+          onSelect: (x) => {
+            ui.selDemand = x;
+            schedule();
+          },
+          onFocusCity: focusCity,
+        });
+      case 'train':
+        return trainPanel({
+          content,
+          state,
+          viewer,
+          canAct: canAct && viewer === cur,
+          onDump: (g) => store.dispatch({ type: 'dump', player: cur, goodId: g }),
+          onLocate: locate,
+        });
+      case 'actions':
+        return actionsPanel({
+          content,
+          state,
+          canAct,
+          mode: ui.mode,
+          lock,
+          onMode: setMode,
+          onUpgrade: (to) => store.dispatch({ type: 'upgrade', player: cur, to }),
+          onDiscard: () => store.dispatch({ type: 'discardHand', player: cur }),
+          onEndTurn: endTurn,
+        });
+      default:
+        return logPanel(content, state, store.aiLog);
+    }
+  };
+
+  const renderOverlays = () => {
+    const key = `${ui.menu}|${ui.rules}|${d.over && !ui.overDismissed}|${d.needHandOff ? d.cur : -1}`;
+    if (key === lastOverlayKey) return;
+    lastOverlayKey = key;
+    const parts: Child[] = [];
+    if (ui.menu) {
+      const close = () => ((ui.menu = false), schedule());
+      const menu = h(
+        'div',
+        { class: 'menu', role: 'menu' },
+        h('button', { class: 'btn btn-big', onclick: close }, 'Resume'),
+        h('button', { class: 'btn btn-big', onclick: () => ((ui.menu = false), (ui.rules = true), schedule()) }, 'Rules'),
+        h('button', { class: 'btn btn-big', onclick: () => exportGame(saveId).catch((e: Error) => toast(e.message, 'error')) }, 'Export save file'),
+        h('button', { class: 'btn btn-big', onclick: nav.home }, 'Save & exit'),
+        h('p', { class: 'hint' }, 'Your game saves automatically after every action.'),
+      );
+      menu.addEventListener('click', (e) => e.stopPropagation());
+      parts.push(h('div', { class: 'overlay', onclick: close }, menu));
+    }
+    if (ui.rules) {
+      parts.push(
+        h(
+          'div',
+          { class: 'overlay overlay-page' },
+          h('header', { class: 'page-head' }, h('button', { class: 'btn btn-ghost', onclick: () => ((ui.rules = false), schedule()) }, '‹ Back to game'), h('h1', null, 'Rules')),
+          h('div', { class: 'page-body' }, rulesBody()),
+        ),
+      );
+    }
+    if (d.over && !ui.overDismissed) {
+      parts.push(gameOverCard(content, d.state, { onHome: nav.home, onNew: nav.newGame, onViewMap: () => ((ui.overDismissed = true), schedule()) }));
+    }
+    if (d.needHandOff) {
+      parts.push(
+        handOffCover(d.me, () => {
+          ui.lastHuman = d.cur;
+          schedule();
+        }),
+      );
+    }
+    mount(overlayEl, parts);
+  };
+
+  const render = () => {
+    d = derive();
+    const { state, me, cur, over, lock, canAct, effMode, reach } = d;
+
+    // reset per-turn UI state
+    const turnKey = `${state.turn.number}:${cur}`;
+    if (turnKey !== ui.turnKey) {
+      ui.turnKey = turnKey;
+      ui.pending = null;
+      ui.buildStart = null;
+      ui.mode = 'move';
+      ui.selDemand = null;
+      if (lock === 'place' && me.kind === 'human') ui.tab = 'actions';
+      d = derive();
+    }
+
+    const phaseText =
+      state.phase === 'initialBuild'
+        ? `Opening ${state.initialIndex < state.players.length ? 1 : 2}/${rules.initialBuildTurns}`
+        : over
+          ? 'Game over'
+          : `Turn ${state.turn.number}`;
+    mount(
+      topbar,
+      h('button', { class: 'btn btn-ghost btn-icon', 'aria-label': 'Menu', onclick: () => ((ui.menu = true), schedule()) }, '☰'),
+      h('div', { class: 'topbar-player' }, playerChip(me, cur), h('span', { class: 'cash' }, money(me.cash))),
+      h('div', { class: 'topbar-phase' }, h('span', null, phaseText), lock === 'initial' && h('span', { class: 'pill' }, 'Build only')),
+    );
+    fab.hidden = state.players[d.viewer ?? cur].position == null;
+
+    mount(barEl, renderBar());
+    mount(
+      tabsEl,
+      TABS.map(([t, label]) =>
+        h(
+          'button',
+          {
+            role: 'tab',
+            'aria-selected': String(ui.tab === t),
+            class: `tab${ui.tab === t ? ' on' : ''}`,
+            onclick: () => {
+              if (ui.tab === t) ui.sheetOpen = !ui.sheetOpen;
+              else {
+                ui.tab = t;
+                ui.sheetOpen = true;
+              }
+              schedule();
+            },
+          },
+          label,
+          t === 'contracts' && d.deliverable.length > 0 && h('span', { class: 'dot' }),
+        ),
+      ),
+      h('button', { class: 'btn btn-small btn-primary tab-end', disabled: !canAct, onclick: endTurn }, 'End turn'),
+    );
+    sheet.classList.toggle('open', ui.sheetOpen);
+    const keepScroll = lastBodyTab === ui.tab ? bodyEl.scrollTop : 0;
+    if (ui.sheetOpen) {
+      mount(bodyEl, renderBody());
+      bodyEl.scrollTop = keepScroll;
+    } else bodyEl.replaceChildren();
+    lastBodyTab = ui.tab;
+
+    // map scene
+    const selDem =
+      ui.selDemand && d.viewer != null ? contractById(content, ui.selDemand.cardId)?.demands[ui.selDemand.demandIndex] : undefined;
+    const p = ui.pending;
+    const scene: MapScene = {
+      state,
+      selected: effMode === 'build' && canAct ? ui.buildStart : p?.kind === 'place' ? p.path[0] : null,
+      preview: p && canAct ? { kind: p.kind, path: p.path, label: p.label, ok: p.ok } : null,
+      reach: reach ? new Set(reach.keys()) : null,
+      reachColor: me.color,
+      targetCities: selDem ? [selDem.cityId] : [],
+      supplyCities: selDem ? (model.suppliers.get(selDem.goodId) ?? []).map((c) => c.id) : [],
+      anim: store.anim,
+    };
+    map.setScene(scene);
+    renderOverlays();
+  };
+
+  let queued = false;
+  function schedule() {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      render();
+    });
+  }
+
+  const unsub = store.subscribe(schedule);
+  const unsubSettings = onSettings(schedule);
+  render();
+  store.start();
+
+  return () => {
+    unsub();
+    unsubSettings();
+    store.dispose();
+    map.destroy();
+  };
+}
