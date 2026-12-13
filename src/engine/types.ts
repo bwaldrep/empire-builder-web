@@ -37,6 +37,8 @@ export interface CityDef {
   milepost: MilepostId;
   /** Good ids this city supplies. */
   supplies: string[];
+  /** Country id (CountryDef.id); informational only, ignored by the engine. */
+  country?: string;
 }
 
 export interface GoodDef {
@@ -69,6 +71,50 @@ export interface RegionDef {
   name: string;
 }
 
+// ---------------------------------------------------------------- Atlas (educational content)
+// Everything in this section is informational: the rules engine ignores it.
+
+export type AtlasKind = 'country' | 'city' | 'good' | 'river' | 'lake' | 'feature' | 'event';
+
+export interface AtlasStat {
+  label: string;
+  value: string;
+  /** When the (rounded) figure applies, e.g. 'early 2020s'. */
+  asOf?: string;
+}
+
+export interface AtlasEntry {
+  /** 'country:pe', 'city:lima', 'good:copper', 'water:amazon', 'feature:atacama', 'event:el-nino' */
+  id: string;
+  kind: AtlasKind;
+  title: string;
+  /** e.g. 'Capital of Peru' or 'Exported mainly by Chile and Peru'. */
+  subtitle?: string;
+  /** 1–2 sentences; used in delivery/event toasts. */
+  summary: string;
+  /** 3–5 factual bullet points. */
+  details: string[];
+  /** Rounded, dated figures. */
+  stats?: AtlasStat[];
+  /** Other atlas ids. */
+  related?: string[];
+}
+
+export interface CountryDef {
+  id: string;
+  name: string;
+  /** Character used for this country in MapDef.countryGrid. */
+  char: string;
+}
+
+export interface FeatureDef {
+  id: string;
+  name: string;
+  kind: 'range' | 'desert' | 'basin' | 'plateau' | 'plain' | 'island' | 'delta' | 'glacier' | 'other';
+  /** Milepost where the map label is centred. */
+  labelAt: MilepostId;
+}
+
 export interface MapDef {
   id: string;
   name: string;
@@ -86,6 +132,12 @@ export interface MapDef {
   cities: CityDef[];
   water: WaterCrossing[];
   ferries: FerryDef[];
+  /** Optional political layer (informational). */
+  countries?: CountryDef[];
+  /** Same shape as terrainGrid; char = CountryDef.char, ' ' = none. */
+  countryGrid?: string[];
+  /** Optional named physical features with label positions (informational). */
+  features?: FeatureDef[];
 }
 
 // ------------------------------------------------------------------ Cards
@@ -116,6 +168,8 @@ export interface EventCard {
   name: string;
   text: string;
   effect: EventEffect;
+  /** Atlas id of the real-world phenomenon behind this card (informational). */
+  realWorld?: string;
 }
 
 export type Card = ContractCard | EventCard;
@@ -162,6 +216,8 @@ export interface GameContent {
   contracts: ContractCard[];
   events: EventCard[];
   rules: RulesConfig;
+  /** Optional educational entries (informational; the engine ignores them). */
+  atlas?: AtlasEntry[];
 }
 
 // ------------------------------------------------------------------ State

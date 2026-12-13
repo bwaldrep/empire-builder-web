@@ -8,7 +8,7 @@ import { neighbours, rng } from './lattice.ts';
 export interface DemandOption extends Demand { hops: number; from: string }
 interface Edge { j: number; hops: number; cost: number }
 
-const TERRAIN_COST: Record<string, number> = { '.': 1, h: 2, P: 5 };
+const TERRAIN_COST: Record<string, number> = { '.': 1, h: 2, P: 5, j: 3 };
 const CITY_COST: Record<CityKind, number> = { village: 3, town: 3, capital: 5 };
 const RIVER = 2, LAKE = 3;
 /** A ferry crossing costs a turn-ish of momentum: count it as this many mileposts. */

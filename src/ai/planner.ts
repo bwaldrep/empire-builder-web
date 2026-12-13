@@ -22,9 +22,9 @@ export const TUNE = {
   /** Fraction of build cost charged against a plan (track keeps its value). */
   buildCharge: 0.75,
   /** Extra search weight per milepost ridden on others' track. */
-  oppW: 1.2,
+  oppW: 0.8,
   /** Fixed turn overhead added to every plan (favours bigger plans slightly). */
-  turnOverhead: 1,
+  turnOverhead: 0.5,
   /** How much building overlaps movement (1 = fully sequential). */
   buildTurnFactor: 0.6,
   /** Discard the hand when the best plan scores below this (ƒM per turn). */
@@ -517,10 +517,4 @@ export function capitalLinkRoute(
     if (!best || cost < best.cost) best = { route: pathTo(r, st), cost, capital: c.id };
   }
   return best;
-}
-
-/** Total estimated cost to reach `winCapitals` by greedily linking the cheapest capitals. */
-export function capitalsShortfall(content: GameContent, state: GameState, me: number): { missing: number } {
-  const have = connectedCapitals(content, state, me).length;
-  return { missing: Math.max(0, content.rules.winCapitals - have) };
 }
