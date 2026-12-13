@@ -5,12 +5,9 @@
  *   w.postMessage({ id, contentId: state.contentId, state, player });
  *   w.onmessage = (e) => e.data  // { id, actions } or { id, error }
  */
-import { meridia } from '../content/index.ts';
-import type { Action, GameContent, GameState } from '../engine/index.ts';
+import { getContent } from '../content/registry.ts';
+import type { Action, GameState } from '../engine/index.ts';
 import { chooseTurn } from './bot.ts';
-
-// TODO: switch to `getContent(contentId)` from '../content/registry.ts' once it exists.
-const registry: Record<string, GameContent> = { [meridia.map.id]: meridia };
 
 export interface AiRequest {
   id: number;
@@ -30,7 +27,7 @@ interface WorkerScope {
 export function handleRequest(req: AiRequest): AiResponse {
   const id = req?.id ?? -1;
   try {
-    const content = registry[req.contentId] ?? registry[req.state?.contentId];
+    const content = getContent(req.contentId) ?? (req.state?.contentId ? getContent(req.state.contentId) : undefined);
     if (!content) return { id, error: `Unknown content "${req.contentId}".` };
     return { id, actions: chooseTurn(content, req.state, req.player) };
   } catch (e) {

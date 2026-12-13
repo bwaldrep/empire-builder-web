@@ -7,6 +7,7 @@
 import { applyBuild, applyBuildFerry, applyUpgrade, networkNodes } from './build.ts';
 import { buildDeck, drawToHand, expireEvents, getContract, isCityStruck, log } from './cards.ts';
 import { cityAt, getMapIndex, isValidMilepost } from './map.ts';
+import { cloneState } from './clone.ts';
 import { applyMove } from './move.ts';
 import { seedToRng, shuffleInPlace } from './rng.ts';
 import type {
@@ -25,6 +26,7 @@ import type {
 } from './types.ts';
 
 export * from './map.ts';
+export { cloneState } from './clone.ts';
 export {
   buildCost,
   checkBuildSegment,
@@ -53,6 +55,7 @@ export {
   inGale,
   isCityStruck,
   isFerryClosed,
+  LOG_LIMIT,
   taxFor,
 } from './cards.ts';
 export type * from './types.ts';
@@ -85,6 +88,28 @@ export function cityAtPlayer(content: GameContent, state: GameState, player: num
   const p = state.players[player];
   if (!p || p.position === null) return null;
   return cityAt(content.map, p.position);
+}
+
+/** Cash needed to win this game: the game-length option, else the rules default (old saves). */
+export function winCashOf(content: GameContent, state: GameState): number {
+  const w = state.winCash;
+  return typeof w === 'number' && Number.isFinite(w) && w > 0 ? w : content.rules.winCash;
+}
+
+/** Allowed quizBonus amounts (rules.quizBonusOptions, default [1, 2]). */
+export function quizBonusOptions(content: GameContent): number[] {
+  return content.rules.quizBonusOptions ?? [1, 2];
+}
+
+/** Why `player` may not claim a quiz bonus now, or null if they may. */
+export function quizBonusError(content: GameContent, state: GameState, player: number, amount?: number): string | null {
+  if (state.phase === 'gameOver') return 'The game is over.';
+  if (!state.players[player]) return 'Unknown player.';
+  if (state.turn.player !== player) return "It is not this player's turn.";
+  if (state.turn.quizBonus) return 'You already earned a quiz bonus this turn.';
+  if (state.turn.acted) return 'A quiz bonus can only be earned at the start of your turn.';
+  if (amount !== undefined && !quizBonusOptions(content).includes(amount)) return 'That is not an allowed quiz bonus.';
+  return null;
 }
 
 /** Is discarding the hand allowed for this player now? */
@@ -213,6 +238,8 @@ export function createGame(content: GameContent, opts: NewGameOptions): GameStat
   const n = opts.players.length;
   if (n < 1 || n > 6) throw new Error('Chalkline Rails needs 1–6 players.');
   const rules = content.rules;
+  const winCash = opts.winCash ?? rules.winCash;
+  if (!Number.isFinite(winCash) || winCash <= 0) throw new Error('The cash target must be a positive number.');
   const seed = seedToRng(opts.seed);
   const state: GameState = {
     version: 1,
@@ -245,6 +272,7 @@ export function createGame(content: GameContent, opts: NewGameOptions): GameStat
     activeEvents: [],
     winner: null,
     log: [],
+    winCash,
   };
   const seats = shuffleInPlace(state, opts.players.map((_, i) => i));
   for (let r = 0; r < rules.initialBuildTurns; r++) {
@@ -307,7 +335,7 @@ function endTurn(content: GameContent, state: GameState): void {
   }
   const p = state.players[cur];
   const rules = content.rules;
-  if (p.cash >= rules.winCash && connectedCapitals(content, state, cur).length >= rules.winCapitals) {
+  if (p.cash >= winCashOf(content, state) && connectedCapitals(content, state, cur).length >= rules.winCapitals) {
     state.phase = 'gameOver';
     state.winner = cur;
     log(state, cur, `${p.name} wins with ƒ${p.cash}M!`);
@@ -441,6 +469,16 @@ function reduce(content: GameContent, s: GameState, action: Action): string | nu
       endTurn(content, s);
       return null;
 
+    case 'quizBonus': {
+      const amount = action.amount;
+      const e = quizBonusError(content, s, pl, typeof amount === 'number' ? amount : NaN);
+      if (e) return e;
+      p.cash += amount;
+      s.turn.quizBonus = true;
+      log(s, pl, `${p.name} answered a geography question: +ƒ${amount}M.`);
+      return null;
+    }
+
     default:
       return 'Unknown action.';
   }
@@ -449,7 +487,7 @@ function reduce(content: GameContent, s: GameState, action: Action): string | nu
 export function applyAction(content: GameContent, state: GameState, action: Action): ActionResult {
   try {
     if (!action || typeof action !== 'object') return { ok: false, error: 'Unknown action.' };
-    const draft = structuredClone(state);
+    const draft = cloneState(state);
     const err = reduce(content, draft, action);
     if (err !== null) return { ok: false, error: err };
     return { ok: true, state: draft };

@@ -2,7 +2,8 @@
  * Track building, ferries and train upgrades (RULES §3, §4, §6, §9).
  */
 import { blizzardRegions, floodedWater, log } from './cards.ts';
-import { areAdjacent, edgeKey, getMapIndex, isClusterEdge, isValidMilepost, parseEdgeKey } from './map.ts';
+import { cloneState } from './clone.ts';
+import { areAdjacent, edgeKey, getMapIndex, isClusterEdge, isValidMilepost } from './map.ts';
 import type { GameContent, GameState, MilepostId, TrainType } from './types.ts';
 
 export type CostCheck = { ok: true; cost: number } | { ok: false; error: string };
@@ -24,8 +25,12 @@ export function playersTouching(state: GameState, content?: GameContent): Map<Mi
     if (!s) out.set(m, (s = new Set()));
     s.add(owner);
   };
-  for (const [k, owner] of Object.entries(state.track)) {
-    for (const m of parseEdgeKey(k)) add(m, owner);
+  const track = state.track;
+  for (const k in track) {
+    const owner = track[k];
+    const i = k.indexOf('-');
+    add(Number(k.slice(0, i)), owner);
+    add(Number(k.slice(i + 1)), owner);
   }
   if (content) {
     const idx = getMapIndex(content.map);
@@ -61,11 +66,12 @@ export function cityLimitError(
 /** Mileposts on a player's own network: ends of own track + own ferry ports. */
 export function networkNodes(content: GameContent, state: GameState, player: number): Set<MilepostId> {
   const nodes = new Set<MilepostId>();
-  for (const [k, owner] of Object.entries(state.track)) {
-    if (owner !== player) continue;
-    const [a, b] = parseEdgeKey(k);
-    nodes.add(a);
-    nodes.add(b);
+  const track = state.track;
+  for (const k in track) {
+    if (track[k] !== player) continue;
+    const i = k.indexOf('-');
+    nodes.add(Number(k.slice(0, i)));
+    nodes.add(Number(k.slice(i + 1)));
   }
   const idx = getMapIndex(content.map);
   for (const fid of state.players[player]?.ferries ?? []) {
@@ -224,7 +230,7 @@ export function checkBuildPath(
   player: number,
   path: MilepostId[],
 ): { ok: true; cost: number; segments: [MilepostId, MilepostId][] } | { ok: false; error: string } {
-  const draft = structuredClone(state);
+  const draft = cloneState(state);
   const r = applyBuild(content, draft, player, path, false);
   if (r.error !== null) return { ok: false, error: r.error };
   return { ok: true, cost: r.cost, segments: r.segments };

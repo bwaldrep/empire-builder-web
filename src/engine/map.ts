@@ -64,7 +64,12 @@ export function neighbourIds(map: MapDef, id: MilepostId): MilepostId[] {
 }
 
 export function areAdjacent(map: MapDef, a: MilepostId, b: MilepostId): boolean {
-  return neighbourIds(map, a).includes(b);
+  const idx = getMapIndex(map);
+  if (!(a >= 0 && a < idx.size)) return false;
+  const nb = idx.nb;
+  const base = a * 6;
+  for (let k = 0; k < 6; k++) if (nb[base + k] === b) return true;
+  return false;
 }
 
 /** Canonical edge key "a-b" with a < b. */
@@ -111,6 +116,8 @@ export interface MapIndex {
   region: (string | null)[];
   /** In-bounds neighbours per milepost. */
   neighbours: MilepostId[][];
+  /** Flat neighbour table: nb[id*6+k] = k-th in-bounds neighbour of id, or -1 (same order as `neighbours`). */
+  nb: Int32Array;
   /** City id at a milepost (whole capital cluster maps to the capital). */
   cityAt: (string | null)[];
   /** Capital id if the milepost is part of a capital cluster. */
@@ -164,6 +171,12 @@ export function getMapIndex(map: MapDef): MapIndex {
       region[id] = rc === undefined || rc === ' ' ? null : rc;
       neighbours[id] = neighbourIds(map, id);
     }
+  }
+
+  const nb = new Int32Array(size * 6).fill(-1);
+  for (let id = 0; id < size; id++) {
+    const ns = neighbours[id];
+    for (let k = 0; k < ns.length; k++) nb[id * 6 + k] = ns[k];
   }
 
   const cityAt: (string | null)[] = new Array(size).fill(null);
@@ -245,6 +258,7 @@ export function getMapIndex(map: MapDef): MapIndex {
     terrain,
     region,
     neighbours,
+    nb,
     cityAt,
     capitalAt,
     cities,
@@ -297,6 +311,7 @@ export function isCityCoastal(map: MapDef, cityId: string): boolean {
 /** Both ends inside the same capital cluster: free, pre-built, usable by all. */
 export function isClusterEdge(map: MapDef, a: MilepostId, b: MilepostId): boolean {
   const idx = getMapIndex(map);
+  if (a === b) return false;
   const ca = idx.capitalAt[a];
   return ca !== null && ca === idx.capitalAt[b] && a !== b;
 }

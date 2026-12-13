@@ -1,8 +1,11 @@
 /** Minimal promise wrapper over raw IndexedDB (zero dependencies). */
 const DB_NAME = 'chalkline';
-const DB_VERSION = 1;
+// v2 (learning): adds the 'atlas' store. Upgrades only ever create missing stores; never delete data.
+const DB_VERSION = 2;
 export const GAMES = 'games';
 export const SETTINGS = 'settings';
+/** Atlas collection + quiz stats, key = content pack id. */
+export const ATLAS = 'atlas';
 
 let dbp: Promise<IDBDatabase> | null = null;
 
@@ -14,6 +17,7 @@ export function openDb(): Promise<IDBDatabase> {
       const db = req.result;
       if (!db.objectStoreNames.contains(GAMES)) db.createObjectStore(GAMES);
       if (!db.objectStoreNames.contains(SETTINGS)) db.createObjectStore(SETTINGS);
+      if (!db.objectStoreNames.contains(ATLAS)) db.createObjectStore(ATLAS);
     };
     req.onsuccess = () => {
       const db = req.result;

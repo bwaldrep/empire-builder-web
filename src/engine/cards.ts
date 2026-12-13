@@ -49,8 +49,12 @@ export function buildDeck(content: GameContent, state: GameState): number[] {
   return shuffleInPlace(state, ids);
 }
 
+/** The engine keeps only the most recent log entries (the rules never read the log). */
+export const LOG_LIMIT = 200;
+
 export function log(state: GameState, player: number | null, text: string): void {
   state.log.push({ turn: state.turn.number, player, text });
+  if (state.log.length > LOG_LIMIT) state.log.splice(0, state.log.length - LOG_LIMIT);
 }
 
 // ------------------------------------------------------------ Drawing

@@ -18,6 +18,7 @@ import {
   pickupableGoods,
   stepCost,
   trainPlacements,
+  winCashOf,
 } from '../engine/index.ts';
 import type { Action, GameContent, GameState, MilepostId, TrainType } from '../engine/index.ts';
 import { ferryIndex, OPP, NONE, searchFrom, bestState, pathTo, slotOf, turnGraph } from './graph.ts';
@@ -340,19 +341,27 @@ class TurnRunner {
     const rules = this.content.rules;
     const connected = connectedCapitals(this.content, this.ws, this.me).length;
     const needCaps = connected < rules.winCapitals;
+    const winCash = winCashOf(this.content, this.ws);
+
+    // Already winning at the end of this turn: spend nothing.
+    if (!needCaps && p.cash >= winCash) return;
 
     const up = this.upgradeChoice(plan, needCaps);
     if (up && this.act({ type: 'upgrade', player: this.me, to: up })) return;
 
-    const linksFirst = needCaps && p.cash >= rules.winCash * 0.8;
+    const linksFirst = needCaps && p.cash >= winCash * 0.8;
     const reserve = plan && plan.opp > 0 ? rules.sharedTrackFee : 0;
-    if (linksFirst) this.linkCapitals(5, 6);
+    if (linksFirst) {
+      this.linkCapitals(5, 6);
+      const linked = connectedCapitals(this.content, this.ws, this.me).length >= rules.winCapitals;
+      if (linked && this.player.cash >= winCash) return;
+    }
     if (plan && this.budget(reserve) > 0) {
       this.buildRoute(planRoute(this.ctx!, plan), reserve);
     }
     if (needCaps && this.budget(0) > 0) {
       const cash = this.player.cash;
-      if (cash >= rules.winCash * 0.5) this.linkCapitals(5, 6);
+      if (cash >= winCash * 0.5) this.linkCapitals(5, 6);
       else if (cash >= 70) this.linkCapitals(50, 3);
     }
   }
@@ -362,14 +371,15 @@ class TurnRunner {
     if (!legal.length) return null;
     const p = this.player;
     const rules = this.content.rules;
+    const winCash = winCashOf(this.content, this.ws);
     // Don't drop below the win threshold when everything else is ready.
-    if (!needCaps && p.cash >= rules.winCash * 0.7) return null;
+    if (!needCaps && p.cash >= winCash * 0.7) return null;
     if (plan && plan.build > 4) return null;
     const pick = (legal.includes('fast') ? 'fast' : legal.includes('express') ? 'express' : legal[0]) as TrainType;
     // Cash we want left after paying for the upgrade.
     const keep = p.train === 'freight' ? TUNE.upgradeKeepFirst : TUNE.upgradeKeepSecond;
     if (p.cash - rules.upgradeCost < keep) return null;
-    if (needCaps && p.cash >= rules.winCash * 0.5 && pick !== 'fast') return null;
+    if (needCaps && p.cash >= winCash * 0.5 && pick !== 'fast') return null;
     return pick;
   }
 
@@ -492,7 +502,9 @@ function nextRun(tg: TurnGraph, route: number[], from: number): Run | null {
     const s = slotOf(sg, a, b);
     if (s < 0) {
       const fi = ferryIndex(sg, a, b);
-      if (fi >= 0 && tg.ferryStatus[fi] === 'buildable') return { kind: 'ferry', ferry: fi, start: i, end: i + 1 };
+      if (fi >= 0 && tg.ferryStatus[fi] === 'buildable' && (!tg.ferryRide[fi] || mustBuildAcross(tg, route, i + 1))) {
+        return { kind: 'ferry', ferry: fi, start: i, end: i + 1 };
+      }
       i++;
       continue;
     }
@@ -512,6 +524,24 @@ function nextRun(tg: TurnGraph, route: number[], from: number): Run | null {
     return { kind: 'track', start: i, end: j };
   }
   return null;
+}
+
+/**
+ * Would a route that crosses a ferry (that we could also ride) need to build
+ * new track starting at the far port `route[j]`? Riding lands on a port that is
+ * not on our network, from which new track cannot start; owning the ferry fixes that.
+ */
+function mustBuildAcross(tg: TurnGraph, route: number[], j: number): boolean {
+  const sg = tg.sg;
+  const b = route[j];
+  if (tg.mine[b] || sg.isCap[b] || j + 1 >= route.length) return false;
+  const s = slotOf(sg, b, route[j + 1]);
+  if (s < 0) {
+    const fi = ferryIndex(sg, b, route[j + 1]);
+    return fi >= 0 && tg.ferryStatus[fi] === 'buildable' && !tg.ferryRide[fi];
+  }
+  const c = tg.cost[s];
+  return c > 0;
 }
 
 /** Cheapest own-track route from our network (or any capital) to `target`. */

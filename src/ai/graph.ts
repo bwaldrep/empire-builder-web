@@ -134,6 +134,11 @@ export interface TurnGraph {
   /** Our network nodes (own track ends + own ferry ports). */
   mine: Uint8Array;
   ferryStatus: FerryStatus[];
+  /**
+   * Per ferry: 1 if opponents own it and we do not, so we may ride it for the
+   * fee (status 'opp', or 'buildable' when it still has room for another owner).
+   */
+  ferryRide: Uint8Array;
   /** Number of own track segments. */
   ownEdges: number;
 }
@@ -167,8 +172,11 @@ export function turnGraph(content: GameContent, state: GameState, me: number): T
     }
   }
   const ferryStatus: FerryStatus[] = [];
-  for (const f of sg.ferries) {
+  const ferryRide = new Uint8Array(sg.ferries.length);
+  for (let fi = 0; fi < sg.ferries.length; fi++) {
+    const f = sg.ferries[fi];
     const owners = state.players.filter((p) => p.ferries.includes(f.id)).map((p) => p.id);
+    if (owners.length && !owners.includes(me)) ferryRide[fi] = 1;
     for (const o of owners) {
       touchMask[f.a] |= 1 << o;
       touchMask[f.b] |= 1 << o;
@@ -250,7 +258,7 @@ export function turnGraph(content: GameContent, state: GameState, me: number): T
   sg.ferries.forEach((f, i) => {
     if (ferryStatus[i] === 'buildable' && (closed[f.a] || closed[f.b])) ferryStatus[i] = 'none';
   });
-  return { sg, me, cost, owner, mine, ferryStatus, ownEdges };
+  return { sg, me, cost, owner, mine, ferryStatus, ferryRide, ownEdges };
 }
 
 // ------------------------------------------------------------ Search
@@ -399,28 +407,34 @@ export function searchFrom(tg: TurnGraph, sources: [number, number][], p: Search
         const f = sg.ferries[fi];
         const status = tg.ferryStatus[fi];
         const b = f.a === a ? f.b : f.a;
-        let db = 0;
-        let dopp = 0;
-        let nl = 0;
-        if (status === 'own') nl = 0;
-        else if (status === 'opp') {
-          if (buildOnly) continue;
-          dopp = FERRY_STEPS;
-          nl = mine[b] || isCap[b] ? 0 : 1;
-        } else if (status === 'buildable') {
-          // A ferry can be built from a port on our network or a capital.
-          if (layer !== 0) continue;
-          db = f.cost;
-        } else continue;
-        const nw = key + buildW * db + FERRY_STEPS + oppW * dopp;
-        const ns = b * 2 + nl;
-        if (nw < w[ns]) {
-          w[ns] = nw;
-          build[ns] = b0 + db;
-          steps[ns] = s0 + FERRY_STEPS;
-          opp[ns] = o0 + dopp;
-          prev[ns] = st;
-          hpush(nw, ns);
+        // Up to two ways across: ride (own: free; others': fee) and/or build.
+        for (let mode = 0; mode < 2; mode++) {
+          let db = 0;
+          let dopp = 0;
+          let nl = 0;
+          if (mode === 0) {
+            if (status === 'own') nl = 0;
+            else if (status === 'opp' || (status === 'buildable' && tg.ferryRide[fi])) {
+              // Ride an opponent's ferry for the fee (single-owner ferries included).
+              if (buildOnly) continue;
+              dopp = FERRY_STEPS;
+              nl = mine[b] || isCap[b] ? 0 : 1;
+            } else continue;
+          } else {
+            // A ferry can be built from a port on our network or a capital.
+            if (status !== 'buildable' || layer !== 0) continue;
+            db = f.cost;
+          }
+          const nw = key + buildW * db + FERRY_STEPS + oppW * dopp;
+          const ns = b * 2 + nl;
+          if (nw < w[ns]) {
+            w[ns] = nw;
+            build[ns] = b0 + db;
+            steps[ns] = s0 + FERRY_STEPS;
+            opp[ns] = o0 + dopp;
+            prev[ns] = st;
+            hpush(nw, ns);
+          }
         }
       }
     }
