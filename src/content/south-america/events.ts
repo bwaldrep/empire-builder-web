@@ -64,7 +64,7 @@ export const events: EventCard[] = [
   },
   {
     kind: 'event', id: 1011, name: 'El Niño Floods the Paraná',
-    text: 'El Niño rains in the south of the continent push the Paraná out of its banks. All track crossing it is washed away; no building over it.',
+    text: 'El Niño rains over the south-east of the continent push the Paraná out of its banks. All track crossing it is washed away; no building over it.',
     effect: { type: 'flood', waterId: 'parana' }, realWorld: 'event:el-nino',
   },
   {
