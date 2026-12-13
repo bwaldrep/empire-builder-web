@@ -33,6 +33,7 @@ export {
   checkUpgrade,
   edgeBuildCost,
   capitalExitsOf,
+  cityLimitError,
   ferryOwners,
   legalUpgrades,
   networkNodes,

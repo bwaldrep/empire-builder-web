@@ -1,10 +1,10 @@
 import { applyAction, createGame, edgeKey } from '../index.ts';
-import type { Action, GameState, MilepostId } from '../types.ts';
+import type { Action, GameState, MilepostId, NewGameOptions } from '../types.ts';
 import { tinyContent, twoPlayers } from './tiny.ts';
 
 export const C = tinyContent;
 
-export function newGame(players = twoPlayers, seed = 1): GameState {
+export function newGame(players: NewGameOptions['players'] = twoPlayers, seed = 1): GameState {
   return createGame(C, { seed, players });
 }
 
@@ -31,7 +31,7 @@ export function toPlay(state: GameState, player = 0): GameState {
   return s;
 }
 
-export function playGame(players = twoPlayers, seed = 1, player = 0): GameState {
+export function playGame(players: NewGameOptions['players'] = twoPlayers, seed = 1, player = 0): GameState {
   return toPlay(newGame(players, seed), player);
 }
 
