@@ -19,6 +19,7 @@
     "src/**/__fixtures__/**",
     "src/sw.ts",
     "src/types/node-shims.d.ts",
-    "src/content/gen/**"
+    "src/content/gen/**",
+    "src/content/**/gen/**"
   ]
 }
