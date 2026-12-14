@@ -230,7 +230,7 @@ export function logPanel(content: GameContent, state: GameState, aiLog: string[]
     h(
       'table',
       { class: 'standings' },
-      h('thead', null, h('tr', null, h('th', null, 'Player'), h('th', null, 'Cash'), h('th', null, 'Capitals'))),
+      h('thead', null, h('tr', null, h('th', null, 'Player'), h('th', null, 'Cash'), h('th', null, 'Capitals linked'))),
       h(
         'tbody',
         null,
@@ -240,12 +240,17 @@ export function logPanel(content: GameContent, state: GameState, aiLog: string[]
             { class: p.id === state.turn.player ? 'cur' : '' },
             h('td', null, playerChip(p, p.id, true)),
             h('td', null, money(p.cash)),
-            h('td', null, `${safe(() => connectedCapitals(content, state, p.id).length, 0)}/${capitals}`),
+            h('td', null, `${safe(() => connectedCapitals(content, state, p.id).length, 0)}`),
           ),
         ),
       ),
     ),
-    h('p', { class: 'hint' }, `Win: ${money(winCashOf(content, state))} and ${content.rules.winCapitals} of ${capitals} capitals linked.`),
+    h(
+      'p',
+      { class: 'hint' },
+      `Win: ${money(winCashOf(content, state))} and ${content.rules.winCapitals} of ${capitals} capitals on one network. `,
+      'Only your own track and ferries count. Paying to ride another player’s track doesn’t link your capitals.',
+    ),
     aiLog.length > 0 && [h('h3', { class: 'section-label' }, 'Recent AI turns'), h('ul', { class: 'ai-log' }, aiLog.slice(0, 6).map((l) => h('li', null, l)))],
     h('h3', { class: 'section-label' }, 'Game log'),
     h(

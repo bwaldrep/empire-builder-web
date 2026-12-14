@@ -3,10 +3,13 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { meridia } from '../../content/index.ts';
 import { southAmerica as C } from '../../content/south-america/index.ts';
+import { C as tiny, giveTrack, playGame } from '../../engine/__fixtures__/helpers.ts';
+import { id } from '../../engine/__fixtures__/tiny.ts';
+import { resolveEvent } from '../../engine/cards.ts';
 import { createGame, latticeDistance } from '../../engine/index.ts';
 import type { GameState } from '../../engine/types.ts';
 import { mapModel } from '../map/geometry.ts';
-import { atlasAt, atlasOf, drawnEvents, entryMilepost, firstSentence, unlocksForAction } from './atlas-data.ts';
+import { atlasAt, atlasOf, drawnEvents, entryMilepost, firstSentence, floodImpact, unlocksForAction } from './atlas-data.ts';
 import { accuracy, applyAnswer, applyUnlocks, emptyProgress } from './progress.ts';
 import { generateQuestion, generateQuiz, hashSeed, makeRng } from './quiz-gen.ts';
 import type { QuestionKind } from './quiz-gen.ts';
@@ -125,6 +128,19 @@ describe('atlas helpers', () => {
     for (const id of ['city:lima', `feature:${f.id}`, `water:${C.map.water[0].id}`, 'country:br', 'good:copper']) {
       assert.notEqual(entryMilepost(C, id), null, id);
     }
+  });
+
+  it('reports a lost capital link even when the flood card was reshuffled', () => {
+    const prev = playGame();
+    const flood = tiny.events.find((e) => e.effect.type === 'flood')!;
+    prev.deck = prev.deck.filter((card) => card !== flood.id);
+    prev.discard.push(flood.id);
+    giveTrack(prev, 0, [id(2, 3), id(2, 4), id(2, 5), id(3, 5), id(4, 6), id(4, 7), id(4, 8), id(4, 9)]);
+    const next = structuredClone(prev);
+    assert.equal(floodImpact(tiny, prev, next), '');
+    resolveEvent(tiny, next, flood, 1);
+    assert.deepEqual(drawnEvents(tiny, prev, next), [flood]);
+    assert.match(floodImpact(tiny, prev, next), /Ada 2 → 1/);
   });
 
   it('unlocks from a move, a pickup and drawn events', () => {

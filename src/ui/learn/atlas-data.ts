@@ -4,7 +4,7 @@
  * hit-resolution for tap-to-learn. Everything here is derived from structured
  * content data and is unit-tested in node.
  */
-import { latticeDistance, waterOnEdge } from '../../engine/index.ts';
+import { connectedCapitals, latticeDistance, waterOnEdge } from '../../engine/index.ts';
 import type { Action, AtlasEntry, AtlasKind, EventCard, GameContent, GameState, MilepostId } from '../../engine/types.ts';
 import { mapModel, nearestMilepost, S } from '../map/geometry.ts';
 
@@ -109,7 +109,7 @@ export function waterOnPath(content: GameContent, path: MilepostId[]): string[] 
   return out;
 }
 
-/** Event cards drawn (and resolved) by this action: event ids new in the discard pile. */
+/** Event cards drawn (and resolved) by this action: normally new in the discard pile. */
 export function drawnEvents(content: GameContent, prev: GameState, next: GameState): EventCard[] {
   const before = new Set(prev.discard);
   const out: EventCard[] = [];
@@ -118,7 +118,25 @@ export function drawnEvents(content: GameContent, prev: GameState, next: GameSta
     const ev = content.events.find((e) => e.id === id);
     if (ev) out.push(ev);
   }
+  // A reshuffle during the draw can hide an event from the discard comparison.
+  for (const { cardId } of next.activeEvents) {
+    if (prev.activeEvents.some((e) => e.cardId === cardId) || out.some((e) => e.id === cardId)) continue;
+    const ev = content.events.find((e) => e.id === cardId);
+    if (ev) out.push(ev);
+  }
   return out;
+}
+
+/** One action can draw several floods. Report the total change once. */
+export function floodImpact(content: GameContent, prev: GameState, next: GameState): string {
+  const losses: string[] = [];
+  for (const player of prev.players) {
+    if (player.kind !== 'human') continue;
+    const before = connectedCapitals(content, prev, player.id).length;
+    const after = connectedCapitals(content, next, player.id).length;
+    if (after < before) losses.push(`${player.name} ${before} → ${after}`);
+  }
+  return losses.length ? ` Linked capitals after flooding: ${losses.join(', ')}.` : '';
 }
 
 /**

@@ -12,7 +12,7 @@ import { h } from '../dom.ts';
 import { contractById, money } from '../engine-helpers.ts';
 import { openAtlasCard, openEventCard } from './atlas-card.ts';
 import type { CardOptions } from './atlas-card.ts';
-import { atlasOf, cityLine, drawnEvents, entryOf, firstSentence, unlocksForAction } from './atlas-data.ts';
+import { atlasOf, cityLine, drawnEvents, entryOf, firstSentence, floodImpact, unlocksForAction } from './atlas-data.ts';
 import { effectHasArea } from '../map/event-area.ts';
 import { getLearn } from './learn-settings.ts';
 import { unlock } from './progress.ts';
@@ -48,7 +48,11 @@ export class LearnController {
 
     // events: shown whoever drew them (they change the board for everyone)
     const evs = drawnEvents(this.content, prev, next);
-    for (const ev of evs) this.events.push({ ev, by: actor?.name ?? '' });
+    const lastFlood = evs.findLast((ev) => ev.effect.type === 'flood');
+    for (const ev of evs) {
+      const impact = ev === lastFlood ? floodImpact(this.content, prev, next) : '';
+      this.events.push({ ev: impact ? { ...ev, text: ev.text + impact } : ev, by: actor?.name ?? '' });
+    }
     if (evs.length) this.pumpEvents();
 
     if (!this.enabled) return;

@@ -3,7 +3,7 @@
  * bottom sheet. All rule decisions come from the engine; this file only
  * turns taps into previews and Actions.
  */
-import { checkBuildPath, checkMove, deliverableDemands, findPath, pathBuildCost, pickupableGoods, reachable } from '../../engine/index.ts';
+import { checkBuildPath, checkMove, connectedCapitals, deliverableDemands, findPath, pathBuildCost, pickupableGoods, reachable, winCashOf } from '../../engine/index.ts';
 import type { EdgeKey, EventCard, GameContent, GameState, MilepostId } from '../../engine/types.ts';
 import { exportGame } from '../../storage/index.ts';
 import { playerChip } from '../components/common.ts';
@@ -82,6 +82,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
     pending: null as Pending | null,
     draft: null as Draft | null,
     selDemand: null as DemandRef | null,
+    showLinked: false,
     menu: false,
     rules: false,
     atlas: false,
@@ -625,6 +626,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
           deliverable: d.deliverable,
           selected: ui.selDemand,
           onSelect: (x) => {
+            ui.showLinked = false;
             ui.selDemand = x;
             schedule();
           },
@@ -775,6 +777,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       ui.buildStart = null;
       ui.mode = 'move';
       ui.selDemand = null;
+      ui.showLinked = false;
       if (lock === 'place' && me.kind === 'human') ui.tab = 'actions';
       d = derive();
     }
@@ -801,12 +804,36 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
         : over
           ? 'Game over'
           : `Turn ${state.turn.number}`;
+    const linked = safe(() => connectedCapitals(content, state, cur), []);
+    const cash = `${money(me.cash)} / ${money(winCashOf(content, state))}`;
+    const refocus = topbar.querySelector('.win-progress:focus');
+    const toggleLinked = () => {
+      ui.showLinked = !ui.showLinked;
+      if (ui.showLinked) {
+        ui.selDemand = null;
+        const names = linked.map((id) => model.cityById.get(id)?.name).join(', ');
+        toast(names ? `${me.name} · Linked capitals: ${names}` : 'No capitals linked yet. Start building from a capital.');
+      }
+      schedule();
+    };
     mount(
       topbar,
       h('button', { class: 'btn btn-ghost btn-icon', 'aria-label': 'Menu', onclick: () => ((ui.menu = true), schedule()) }, '☰'),
-      h('div', { class: 'topbar-player' }, playerChip(me, cur), h('span', { class: 'cash' }, money(me.cash))),
+      h('div', { class: 'topbar-player' }, playerChip(me, cur)),
+      h(
+        'button',
+        {
+          class: 'win-progress',
+          'aria-pressed': String(ui.showLinked),
+          'aria-label': `Highlight linked capitals for ${me.name}. ${cash}, ${linked.length} linked, ${rules.winCapitals} needed.`,
+          onclick: toggleLinked,
+        },
+        h('span', { class: 'cash' }, cash),
+        linked.length >= rules.winCapitals ? `${linked.length} capitals ✓` : `${linked.length}/${rules.winCapitals} capitals`,
+      ),
       h('div', { class: 'topbar-phase' }, h('span', null, phaseText), lock === 'initial' && h('span', { class: 'pill' }, 'Build only')),
     );
+    if (refocus) topbar.querySelector<HTMLButtonElement>('.win-progress')?.focus({ preventScroll: true });
     handle.setAttribute('aria-expanded', String(ui.sheetOpen));
 
     mount(barEl, renderBar());
@@ -853,7 +880,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       route: ui.draft && canAct ? routeOf(ui.draft) : null,
       reach: reach ? new Set(reach.keys()) : null,
       reachColor: me.color,
-      targetCities: selDem ? [selDem.cityId] : [],
+      targetCities: ui.showLinked ? linked : selDem ? [selDem.cityId] : [],
       supplyCities: selDem ? (model.suppliers.get(selDem.goodId) ?? []).map((c) => c.id) : [],
       anim: store.anim,
       events: activeAreas(state),
