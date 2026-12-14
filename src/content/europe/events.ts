@@ -56,7 +56,7 @@ export const events: EventCard[] = [
   },
   {
     kind: 'event', id: 1009, name: 'Oder Flood',
-    text: 'Weeks of rain in the Sudetes push the Oder through its dykes. All track crossing it is washed away; no building over it.',
+    text: 'Days of torrential rain in the Sudetes push the Oder through its dykes. All track crossing it is washed away; no building over it.',
     effect: { type: 'flood', waterId: 'oder' }, realWorld: 'event:oder-flood',
   },
   {
