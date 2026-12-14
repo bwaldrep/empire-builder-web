@@ -34,12 +34,19 @@ export function contractsPanel(o: {
   return h(
     'div',
     { class: 'contracts' },
-    me.hand.map((cardId) => {
+    me.hand.length > 0 &&
+      h(
+        'p',
+        { class: 'hint contracts-intro' },
+        `${me.hand.length} contract cards. Each offers 3 options: deliver ONE and the whole card is replaced by a new one.`,
+      ),
+    me.hand.map((cardId, cardNo) => {
       const card = contractById(content, cardId);
       if (!card) return null;
       return h(
         'div',
-        { class: 'contract-card' },
+        { class: 'contract-card', role: 'group', 'aria-label': `Contract card ${cardNo + 1}: choose one of three` },
+        h('div', { class: 'contract-head' }, h('span', null, `Card ${cardNo + 1}`), h('span', { class: 'muted' }, 'pick one')),
         card.demands.map((d, i) => {
           const idx = i as 0 | 1 | 2;
           const good = goods.get(d.goodId);
@@ -48,7 +55,9 @@ export function contractsPanel(o: {
           const canDeliver = deliverable.some((x) => x.cardId === cardId && x.demandIndex === idx);
           const carrying = me.loads.includes(d.goodId);
           const suppliers = model.suppliers.get(d.goodId) ?? [];
-          return h(
+          return [
+            i > 0 && h('div', { class: 'demand-or', 'aria-hidden': 'true' }, 'or'),
+            h(
             'div',
             { class: `demand${isSel ? ' sel' : ''}${canDeliver ? ' ready' : ''}` },
             h(
@@ -82,7 +91,8 @@ export function contractsPanel(o: {
                     h('button', { class: 'info-chip', onclick: () => o.onLearn!(`city:${d.cityId}`) }, h('span', { class: 'info-i', 'aria-hidden': 'true' }, 'i'), ` About ${city?.name ?? d.cityId}`),
                   ),
               ),
-          );
+            ),
+          ];
         }),
       );
     }),

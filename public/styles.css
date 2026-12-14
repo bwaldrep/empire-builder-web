@@ -1478,3 +1478,36 @@ code {
 .settings-group {
   margin-top: 8px;
 }
+
+/* contract cards: make "pick one of three per card" explicit */
+.contracts-intro {
+  margin: 0 2px 2px;
+  font-size: 13px;
+}
+.contract-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 12px 4px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: rgba(35, 32, 26, 0.08);
+  border-bottom: 1px solid rgba(35, 32, 26, 0.15);
+}
+.contract-head .muted {
+  font-weight: 500;
+  color: rgba(35, 32, 26, 0.6);
+}
+.demand-or {
+  text-align: center;
+  font-size: 11px;
+  font-style: italic;
+  line-height: 1;
+  margin: -6px 0;
+  position: relative;
+  z-index: 1;
+  color: rgba(35, 32, 26, 0.55);
+}
+.demand-or::before {
+  content: '';
+}
