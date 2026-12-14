@@ -52,10 +52,9 @@ function rangeDist(p: Pt, line: [number, number, number][]): { d: number; w: num
 
 const MAIN = poly(MAINLAND);
 const ISL = Object.fromEntries(Object.entries(ISLANDS).map(([k, v]) => [k, poly(v)]));
-const LAKES = Object.values(LAKE_HOLES).map(poly);
-/** Lake holes also take mileposts within this distance of the shore, so they read at lattice scale. */
-const LAKE_PAD = 0.3;
-const inLakeHole = (p: Pt): boolean => LAKES.some((l) => pointInPoly(p, l) || distToPolyline(p, [...l, l[0]]) < LAKE_PAD);
+const LAKES = Object.values(LAKE_HOLES).map((l) => ({ poly: poly(l.outline), pad: l.pad }));
+/** Lake holes also take mileposts within `pad` lattice units of the shore, so they read at lattice scale. */
+const inLakeHole = (p: Pt): boolean => LAKES.some((l) => pointInPoly(p, l.poly) || distToPolyline(p, [...l.poly, l.poly[0]]) < l.pad);
 
 export function buildTerrain(): { grid: Grid; island: (string | null)[] } {
   const grid: Grid = [];
