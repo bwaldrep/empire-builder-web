@@ -104,7 +104,7 @@ export const events: EventCard[] = [
   },
   {
     kind: 'event', id: 1018, name: 'Northern Cold Snap',
-    text: 'Temperatures fall below −40° and machinery seizes in the cold. Half speed on hills and peaks in Alaska & the North; no building in its peaks.',
+    text: 'Temperatures fall below −40 °C and machinery seizes in the cold. Half speed on hills and peaks in Alaska & the North; no building in its peaks.',
     effect: { type: 'blizzard', region: 'A' }, realWorld: 'event:arctic-cold',
   },
   {

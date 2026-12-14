@@ -598,8 +598,107 @@ well-established facts, rounds and dates volatile figures, invents no statistics
 anything the author was unsure of, and keeps political wording neutral (e.g. the Belize–Guatemala
 dispute is stated as a dispute; Denali is given with its other name, Mount McKinley).
 Sections NA-A and NA-B are a complete extract of the atlas (walk `atlas`, print every `stats`
-row, then every sentence with a digit or a ranking word). It has **not** yet had an independent
-fact-check pass like the South America review above; the author's own checks are below.
+row, then every sentence with a digit or a ranking word). It had an independent fact-check
+pass in December 2026 (log below); NA-A and NA-B show the text after that pass.
+
+## NA. Fact-check review log (December 2026)
+
+Verdicts: ✅ verified · ✏️ corrected · ⚠️ softened · ❌ removed (same scheme as the South America log).
+Method: web search was used for the items most likely to have changed recently (US official-language
+order, Denali/Mount McKinley naming, the Union Pacific–Norfolk Southern merger review, potash export
+routes, Prudhoe Bay vs Cantarell). Everything else was checked against standard references (Britannica,
+USGS, USDA/NASS, Statistics Canada, INEGI, US Census, NOAA/NHC/NWS, Environment Canada, UNESCO,
+national statistics offices) from the reviewer's own knowledge; those are marked "(K)" and are worth a
+spot check when the network allows. All 174 entries and all 30 event cards were read.
+
+### NA. Summary counts
+
+| Verdict | Count |
+|---|---|
+| ✅ verified (no change) | about 470 sentences and 29 of 30 stats (spot list below) |
+| ✏️ corrected | 20 (19 atlas sentences/stats + 1 event-card text) |
+| ⚠️ softened | 8 |
+| ❌ removed | 0 |
+
+### NA. Corrections and softenings
+
+| Entry | Old | New | Verdict | Source |
+|---|---|---|---|---|
+| `country:us` subtitle | Main language: English | Official language: English, designated by executive order in 2025 (no federal law names one) | ✏️ | Executive Order 14224, signed 1 Mar 2025 (90 FR 11363, 6 Mar 2025); no federal statute names an official language |
+| `country:us` summary | 50 states … "plus Alaska in the north-west" | "with Alaska in the north-west and Hawaii in the Pacific" (Alaska is one of the 50; Hawaii was missing) | ✏️ | wording |
+| `country:us` | economy largest in the world for over a century | "measured at market exchange rates" (China is larger at purchasing-power parity since the mid-2010s) | ⚠️ | IMF WEO (K) |
+| `country:mx` subtitle | Spanish and dozens of Indigenous languages are recognised national languages | "No official language in law: Spanish and 68 Indigenous languages are recognised national languages" | ✏️ | Ley General de Derechos Lingüísticos de los Pueblos Indígenas (2003); INALI catalogue, 68 language groups (K) |
+| `country:mx` | lost about half its territory "after the war of 1846–1848" | "through the annexation of Texas and the war of 1846–1848" (Texas, ~a third of the loss, went in 1836/1845) | ✏️ | Britannica, "Mexican-American War" (K) |
+| `city:chicago` | all six of the largest freight railways | dated "(the Class I railways, mid-2020s)": BNSF, UP, CSX, NS, CN, CPKC all reach Chicago ✅. A UP–NS merger is under STB review (revised application accepted 2026; no decision on the merits yet) — if approved the count becomes five | ✏️ (date) | STB decisions in FD 36873 (Jan 2026 and later, 2026) |
+| `city:dallas` | Fort Worth "kept its stockyards for a century" | "later grew a large stockyards and meat-packing district" (stockyards opened c. 1887–1890; big packing houses closed by 1971) | ⚠️ | Fort Worth Stockyards National Historic District (K) |
+| `city:calgary` | Canadian Pacific has its headquarters here | "CPKC (Canadian Pacific Kansas City)" — name since the April 2023 merger | ✏️ | CPKC (K) |
+| `city:washington` | founded in 1790 | site "chosen in 1790" (Residence Act, July 1790; city laid out 1791) | ✏️ | Britannica, "Washington, D.C." (K) |
+| `city:anchorage` | airport "halfway between Asia and the US" | "on the air routes between Asia and the rest of North America" | ⚠️ | wording (Alaska is in the US) |
+| `city:prudhoebay` | largest oil field in North America | "largest oil field in the United States" — Mexico's Cantarell is estimated at ~35 bn bbl original oil in place vs ~25 bn for Prudhoe | ✏️ | Alaska DEC Prudhoe Bay fact sheet; Pemex-affiliated AAPG abstract (2002) on Cantarell |
+| `city:yellowknife` | its whole population was evacuated (2023) | "almost all of its people" (a few hundred stayed) | ⚠️ | GNWT evacuation, Aug 2023 (K) |
+| `city:halifax` | about a million immigrants through Pier 21 | "nearly a million" | ✏️ | Canadian Museum of Immigration at Pier 21 (K) |
+| `city:stjohns` | Marconi "received" the first transatlantic signal | "reported receiving" (the 1901 reception was never independently confirmed) | ⚠️ | Britannica, "Guglielmo Marconi" (K) |
+| `city:thompson` | one of the largest cities in northern Manitoba | "the largest city in northern Manitoba" | ✏️ | Statistics Canada 2021 census (~13,000) (K) |
+| `city:merida` | Tren Maya "opened in 2023" | "whose first sections opened in 2023" (opened in stages Dec 2023–2025) | ✏️ | Gobierno de México / Tren Maya (K) |
+| `good:coffee` | coffee taxes "paid for" railways and public buildings | "helped pay for" | ⚠️ | Costa Rica National Theatre tax ✅; railways also financed by loans (K) |
+| `good:wine` | Spanish missionaries planted the first vineyards in Mexico and California | "Spanish settlers and missionaries" (first Mexican vines were ordered by Cortés's government in the 1520s; California's by Franciscan missions) | ✏️ | Britannica, "wine" / Casa Madero history (K) |
+| `good:potash` | most exports go by rail to Pacific ports | "About half of Canada's potash goes by rail to the United States; most overseas shipments go by rail to Pacific ports such as Vancouver" | ✏️ | Natural Resources Canada, Potash facts (US 53% of exports); Canpotex (Neptune terminal, Vancouver; Portland, Oregon) |
+| `water:columbia` | "A 1964 treaty" | "The Columbia River Treaty …, in force since 1964" (signed 1961, ratified 1964) | ✏️ | Government of Canada / US State Dept (K) |
+| `feature:alaskarange` detail + stat | "Denali, also known as Mount McKinley" | Denali, about 6,190 m; officially Mount McKinley for the US federal government since 2025; Alaska and the national park still use Denali. Stat: "Denali (Mount McKinley)" | ✏️ | Executive Order 14172 (20 Jan 2025); Interior Secretarial Order 3424 (14 Feb 2025); GNIS |
+| `feature:canadianshield` | rocks "near" Great Slave Lake ~4 bn years | "north of Great Slave Lake" (Acasta Gneiss, ~300 km north of Yellowknife, ~4.0 Ga) | ✏️ | GSC / Bowring & Williams 1999 (K) |
+| `feature:coloradoplateau` | "Much of the plateau" is in the Navajo Nation | "A large part" (~a fifth) | ⚠️ | (K) |
+| `feature:chihuahuan` | the largest desert in North America | "usually described as" (Great Basin is larger by some boundaries) | ⚠️ | WWF ecoregions; Britannica (K) |
+| `feature:florida` | "Its highest point" ~105 m (entry is the peninsula) | "Florida's highest point, Britton Hill in the Panhandle" — the peninsula itself tops out lower | ✏️ | USGS elevations of US states (K) |
+| `event:arctic-cold` | lowest temperature recorded in North America, −63 °C Snag 1947 | "in mainland North America …; only the Greenland ice sheet has been colder" (−69.6 °C, Klinck, Dec 1991) | ✏️ | WMO Weather and Climate Extremes Archive (2020 ruling) (K) |
+| `event:atlantic-hurricanes` | Fiona most intense storm to make landfall in Canada | "by air pressure" (931.6 hPa; post-tropical at landfall) | ✏️ | Environment and Climate Change Canada (K) |
+| event card 1018 text | "below −40°" | "below −40 °C" | ✏️ | units consistency |
+
+### NA. Lower-confidence claims flagged by the author
+
+| Entry | Claim | Verdict | Note / source |
+|---|---|---|---|
+| `event:rail-blockades` | 2019 CNTE blockade in Michoacán "several weeks" | ✅ | blockades ran about mid-January to early February 2019, roughly three to four weeks (K) |
+| `city:panamacity` | Panamá Viejo first European settlement on the Pacific coast of the Americas | ✅ | UNESCO World Heritage listing of Panamá Viejo (founded 15 Aug 1519) (K) |
+| `city:septiles` | bay open to ships through the winter | ✅ | Port of Sept-Îles operates year-round (K) |
+| `city:halifax` | about a million immigrants | ✏️ | "nearly a million" |
+| `feature:chihuahuan` | largest desert in North America | ⚠️ | "usually described as" |
+| `feature:sierramadre` | only one railway crosses it | ✅ | the Chihuahua–Pacific is the only rail crossing of the Sierra Madre Occidental (K) |
+| `city:ciudaddelcarmen` | Cantarell began production 1979 | ✅ | Pemex, first production June 1979 (K) |
+| `event:arctic-cold` | ice fog below about −35 °C | ✅ | NWS Fairbanks: ice fog is common below about −30 to −40 °C; "about" covers it (K) |
+| `event:lake-effect-snow` | about 2 m in Nov 2014 | ✅ | NWS Buffalo: up to ~88 in (2.2 m) (K) |
+| `city:toronto` | CN Tower tallest free-standing structure for over 30 years | ✅ | 1975/76 to 2007 (overtaken by Burj Khalifa under construction) (K) |
+| `good:potash` | most exports by rail to Pacific ports | ✏️ | see above |
+| `feature:isthmus` | ~3 million years ago | ✅ | O'Dea et al. 2016 (~2.8 Ma); "usually dated" already signals the debate (K) |
+
+### NA. Items specifically requested in the brief
+
+- **US official language** — ✏️ see table; wording is factual and neutral (order exists; no statute). Litigation over the order was not checked.
+- **Chicago "all six" Class I** — ✅ for 2023–2026 (BNSF, UP, CSX, NS, CN, CPKC); dated. Watch the UP–NS merger.
+- **Montreal vs Toronto** — ✅ Montreal "second-largest city of Canada", Ville-Marie 1642, largest mainly French-speaking city in the Americas, CN HQ (CP left for Calgary in 1996), aerospace (Bombardier, Bell, Pratt & Whitney Canada, CAE); Toronto largest city, financial centre, 46.6% immigrants (2021 census) = "almost half". Montreal is the board's major city for geometry reasons only (disclosed below).
+- **Spelling** — English forms used consistently: Montreal, Quebec, Quebec City; French official names kept for Sept-Îles, Lac-Mégantic, Sainte-Marthe-sur-le-Lac. Spanish names have their accents (Mérida, Mazatlán, Yucatán, Michoacán, Popocatépetl, Citlaltépetl, Parícutin, Río Bravo, Chichén Itzá, Gatún, Laguna de Términos, Rarámuri, Copán, Limón, Tacaná, León, Nuevo León, Ciudad Juárez, Puerto Cortés, San José). No errors found. "Gulf of Mexico" is kept as the international name (US federal usage changed to "Gulf of America" in 2025 under EO 14172); "Tenochtitlan" without accent is standard English.
+- **Capitals and languages** — all 10 country subtitles ✅ (Ottawa; Washington, D.C.; Mexico City; Guatemala City; Belmopan; San Salvador; Tegucigalpa; Managua; San José; Panama City). Canada English and French; Guatemala Spanish plus 21–22 Mayan languages ("over 20"); Belize English; others Spanish.
+- **Event cards (events.ts)** — all 30 names/texts ✅ against their atlas entries; dates in the atlas events: Winnipeg General Strike 15 May–25/26 Jun 1919, ~30,000, Bloody Saturday 21 Jun ✅; Aug 2024 CN/CPKC simultaneous lockout ended by federal referral to the CIRB ✅; 1927 flood and 1928 Flood Control Act ✅; 1993 ✅ (2011 not mentioned); Popocatépetl reawakening Dec 1994, ~70 km SE, ~5,400 m ✅; Mitch 1998 >10,000 dead ✅; Eta (3 Nov) and Iota (16 Nov) 2020 ✅; Gilbert 1988, Wilma 2005 ✅; Galveston 1900, Katrina 2005, Harvey 2017 (max ~1.5 m) ✅; Hazel 1954 (81) ✅; Sandy 2012 ✅; 1985/2017 Mexico 19 September ✅; SASMEX public alerts from 1993 ✅; Cascadia 26 Jan 1700 ✅; Northridge 1994 ✅.
+- **Panama Canal** — opened 15 Aug 1914 ✅; ~80 km (ACP; ~82 km deep-water to deep-water) ✅; locks lift ~26 m to Gatún Lake ✅; French attempt 1881–1889 ✅; Neopanamax locks June 2016 ✅; 2023–24 drought transit limits ✅; handed over 31 Dec 1999 ✅.
+- **Alaska/Yukon** — purchase 1867 ✅; Anchorage 1914–15 ✅; 1964 Mw 9.2 strongest in North America ✅ (USGS); Fairbanks gold 1902 ✅; Prudhoe 1968 ✏️; TAPS 1977, ~1,290 km ✅; Dalton Highway ✅; Bonanza Creek Aug 1896 ✅; WP&YR 1898–1900 ✅; Dawson capital until 1953 ✅; Yukon River ~3,190 km ✅; sternwheelers to the mid-1950s ✅; Galena 2013 ✅; Nenana Ice Classic since 1917 ✅; Merbok Sept 2022 ✅; Snag −63.0 °C 3 Feb 1947 ✏️ (scope).
+
+### NA. Spot list of other verified items (✅, all (K) unless noted)
+
+Populations: Canada 36.99 M (2021), US 331.4 M (2020), Mexico 126.0 M (2020), Guatemala 14.9 M (2018 census; current estimates ~18 M — the census figure is labelled as such), Belize 397,000 (2022), El Salvador 6.03 M (2024). Areas: Canada 9.98 M km², US 9.83 M, Mexico 1.96 M, Nicaragua 130,400 km². Lengths/heights: Mississippi ~3,730 km, Missouri ~3,770 km (longest in North America, USGS), Ohio ~1,580, Columbia ~2,000, Colorado ~2,330, Rio Grande ~3,030, Mackenzie ~1,740 main stem, Yukon ~3,190; Lake Nicaragua ~8,260 km²; Rockies ~4,800 km; Elbert 4,401 m; Rainier 4,392; Whitney 4,421; Mitchell 2,037; Orizaba ~5,636; Waddington 4,019; Hudson Bay ~1.23 M km²; Baja ~1,250 km; Death Valley −86 m; Grand Canyon ~1.8 km; Britton Hill 105 m; AT ~3,500 km; Cascade Tunnel 12.5 km. History: CPR 1885, BC 1871; Promontory 1869; independence 1810/1821; railway concessions 1997–99; Belize 1973/1981, Hattie 1961; dollarisation El Salvador 2001; O. Henry 1904; Managua 1931/1972, capital 1852; Costa Rica army 1948/1949, Limón railway 1890, National Theatre 1897; Panama 1903, railroad 1855; Mexico City 1521, 2,240 m, >20 M; LA 1781, SP 1876/Santa Fe 1885; Seattle Klondike, Boeing 1916; Union Stock Yards 1865–1971; Ville-Marie 1642; New Amsterdam 1664; Erie Canal 1825; Dallas railways 1872–73; BNSF HQ Fort Worth; Atlanta Terminus 1837, 1864, MLK 1929; Vancouver CPR 1887; Calgary 1875/1883; CN Tower 1976; SF 1849/1906/1937; Denver 1858, Cheyenne 1870, Moffat 1928; Highland Park 1913; Union Station 1907; Spindletop 1901; Ship Channel 1914; New Orleans 1718/1803; Katrina ~80% flooded; Miami 1896, Key West 1912, 1935; Fundidora 1900; Guatemala City 1776; Panamá Viejo 1519, Morgan 1671; Victoria 1843; Prince Rupert 1914; Fort McMurray 2016 ~88,000; potash found 1943, Nutrien; Regina 1882, RCMP Depot; Winnipeg CPR 1881, Floodway 1962–68; Thompson 1956–57; Churchill 1929, washout 2017, reopened 2018; Sudbury ~1.85 Ga, 1883, regreening from 1978; Quebec 1608, UNESCO 1985; QNS&L 1954; Halifax 1917; Corner Brook mill 1925, Newfoundland Railway to 1988; Cape Spear; Newfoundland 1949; SLC 1847; Elko 1868, Carlin Trend; Nevada ~70%+ of US gold; PRB; Duluth–Superior; Omaha UP 1865; Wichita; Lubbock, Holly 1936; Memphis 1968, FedEx; U.S. Steel 1901 first billion-dollar company; Atlantic & St. Lawrence RR 1853; Disney 1971, greening 2005; Ford Hermosillo 1986; ChePe 1961, 86 tunnels; Zacatecas 1546, UNESCO 1993, battle 1914; Veracruz 1519, railway 1873; Cantarell 1979; Mérida 1542; Chicxulub 66 Ma; Chiapas top coffee state; corn ~9,000 years; United Fruit 1899; maple 40:1, heist 2011–12; tequila DOC Jalisco + parts of Guanajuato, Michoacán, Nayarit, Tamaulipas; Bristol Bay sockeye; canneries from 1864; lumber dispute from 1982; US top oil producer since 2018 (EIA); oil sands ~97% of Canada's reserves; Lac-Mégantic 47; US coal peak 2008; Mesabi; Cananea 1906; Spanish dollar legal tender to 1857; Auto Pact 1965, NAFTA 1994, USMCA 2020; Mississippi ~41% of the lower 48; Rock Island 1856; Lewis and Clark 1804–06; Cartier 1535; Seaway 1959; Victoria Bridge 1859; Grand Coulee 1942; Hoover 1936; Compact 1922; 1944 treaty; Mackenzie 1789; Lake Ontario records 2017/2019; Lake Winnipeg >400 km; spiral tunnels 1909; St. Helens 18 May 1980; Hudson 1610, HBC 1670; Great Lakes ~a fifth of world fresh surface water; Horseshoe Curve 1854; Old River 1963; Parícutin 1943; isthmus ~3 Ma; 2002/2023/2024 port disputes; 1877, 1894; Feb 2020 blockades; Lytton 30 Jun 2021 (49.6 °C on 29 Jun); 2023 Canada fire season; Missouri 2011, Nebraska Mar 2019; Ohio 1937; Red River 1950, 1997, 1968; Sainte-Marthe-sur-le-Lac 27 Apr 2019; Vanport 30 May 1948, 15 dead; Children's Blizzard 12 Jan 1888; 1886–87 winter; Wellington 1 Mar 1910 (96), Rogers Pass 4 Mar 1910 (58), Connaught 1916; Chicago 30 Jan 2019 (−30 °C); Texas Feb 2021; 2011 Super Outbreak (~360 tornadoes); EF scale; Smoot–Hawley 1930; Section 232 tariffs 2018, lifted for Canada/Mexico May 2019; 2025 tariff rounds.
+
+### NA. Notes for the lead
+
+- **Supply assignments** (report only, not changed): no assignment is outright wrong. Weakest: `churchill` supplies wheat (an export port, not a growing area; grain shipments there have been intermittent since the 2010s); `managua` supplies coffee (coffee is in the northern highlands, as its own atlas text says); `belizecity` bananas (Belize's banana belt is in the south, and sugar is its larger farm export); `guadalajara` avocados (Michoacán dominates; acceptable as the nearest city on the board, and the atlas says so); `cornerbrook` lumber (its industry is newsprint/paper). Subtitles of `good:gold` (Ontario) and `good:nickel` (Labrador) name regions with no supplying city on the board — fine as geography, but a player may look for them.
+- **Recommended removals:** none needed after the corrections above.
+- **Watch list (volatile):** UP–NS merger (Chicago "all six"); US official-language order litigation; Denali/Mount McKinley naming; Guatemala's next census; CN/CPKC labour situation.
+
+### NA. Sources
+
+- Executive Order 14224, "Designating English as the Official Language of the United States", 90 FR 11363 (6 Mar 2025).
+- Executive Order 14172, "Restoring Names That Honor American Greatness", 90 FR 8629 (31 Jan 2025); Interior Secretarial Order 3424 (14 Feb 2025).
+- Surface Transportation Board, Union Pacific–Norfolk Southern control proceeding FD 36873, decisions of Jan 2026 and later 2026.
+- Natural Resources Canada, "Potash facts"; Canpotex terminal information (Neptune, Vancouver; Portland, Oregon).
+- Alaska DEC Prudhoe Bay fact sheet (~25 bn bbl original oil in place); AAPG 2002 abstract on Cantarell (~35 bn bbl).
+- Reference works consulted from knowledge (not re-fetched in this pass): Britannica; USGS (earthquake catalogue, MCS); USDA NASS; EIA; Statistics Canada; INEGI; US Census; NOAA/NHC/NWS; ECCC; WMO extremes archive; UNESCO World Heritage List.
 
 ## NA. Corrections made by the author before release
 
@@ -644,6 +743,8 @@ fact-check pass like the South America review above; the author's own checks are
 - Only 7 ferries; coastal shipping, Hawaii, the Arctic islands and the Caribbean islands are not on the board.
 - Country borders follow the lines administered in practice at lattice resolution. Region names are game regions.
 
+Geometry verdict (Dec 2026 review): these are disclosed simplifications, not factual claims; no change.
+
 ### NA-A. Every numeric stat (atlas `stats`)
 
 | Entry | Stat | Value | As of |
@@ -669,7 +770,7 @@ fact-check pass like the South America review above; the author's own checks are
 | Lake Nicaragua (`water:nicaragua`) | Area | about 8,000 km² |  |
 | Rocky Mountains (`feature:rockies`) | Length | about 4,800 km |  |
 | Rocky Mountains (`feature:rockies`) | Highest peak | Mount Elbert, about 4,400 m |  |
-| Alaska Range (`feature:alaskarange`) | Highest peak | Denali, about 6,190 m |  |
+| Alaska Range (`feature:alaskarange`) | Highest peak | Denali (Mount McKinley), about 6,190 m |  |
 | Cascade Range (`feature:cascades`) | Highest peak | Mount Rainier, about 4,390 m |  |
 | Sierra Nevada (`feature:sierranevada`) | Highest peak | Mount Whitney, about 4,420 m |  |
 | Hudson Bay (`feature:hudsonbay`) | Area | about 1.2 million km² |  |
@@ -689,15 +790,15 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
   - British Columbia joined Canada in 1871 on the promise of a railway to the Pacific; the Canadian Pacific Railway was completed in 1885.
   - A leading exporter of crude oil, potash, softwood lumber and wheat.
 - **United States** (`country:us`)
-  - A federal republic of 50 states, spanning the middle of the continent from the Atlantic to the Pacific, plus Alaska in the north-west.
+  - A federal republic of 50 states, spanning the middle of the continent from the Atlantic to the Pacific, with Alaska in the north-west and Hawaii in the Pacific.
   - The first transcontinental railroad was completed at Promontory Summit, Utah, in 1869.
   - Alaska was bought from the Russian Empire in 1867.
   - It has the longest railway network of any country, almost all of it used for freight.
-  - Its economy has been the largest in the world for over a century.
+  - Its economy has been the largest in the world, measured at market exchange rates, for over a century.
 - **Mexico** (`country:mx`)
   - The most populous Spanish-speaking country in the world, between the United States and Central America.
   - Won independence from Spain in 1821, after a war that began in 1810.
-  - Lost about half of its territory to the United States after the war of 1846–1848.
+  - Lost about half of its territory to the United States through the annexation of Texas and the war of 1846–1848.
   - The world’s largest silver producer, and a major exporter of cars, electronics, avocados and oil.
   - Most of its freight railways were handed to private operators under long-term concessions in the late 1990s.
 - **Guatemala** (`country:gt`)
@@ -736,7 +837,7 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
   - It boomed as the supply port for the Klondike gold rush in 1897–1898.
   - Boeing was founded here in 1916, and its big assembly plants are just north and south of the city.
 - **Chicago** (`city:chicago`)
-  - All six of the largest North American freight railways reach the city.
+  - All six of the largest North American freight railways (the Class I railways, mid-2020s) reach the city.
   - Its Union Stock Yards, open from 1865 to 1971, were once the largest in the world.
 - **Montreal** (`city:montreal`)
   - Founded as Ville-Marie in 1642, it is the largest mainly French-speaking city in the Americas.
@@ -746,7 +847,7 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
   - Its metropolitan area has around 20 million people.
 - **Dallas–Fort Worth** (`city:dallas`)
   - Dallas boomed after two railways crossed there in the early 1870s.
-  - Fort Worth was a stop on the cattle drives of the 1860s–1880s and kept its stockyards for a century.
+  - Fort Worth was a stop on the cattle drives of the 1860s–1880s and later grew a large stockyards and meat-packing district.
   - BNSF Railway, one of the largest freight railways in North America, has its headquarters in Fort Worth.
 - **Atlanta** (`city:atlanta`)
   - Atlanta began in 1837 as Terminus, the end point of a railway into the interior of Georgia.
@@ -781,7 +882,7 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
   - Henry Ford introduced the moving assembly line at his Highland Park plant in 1913.
   - The Ambassador Bridge to Windsor, Ontario, is one of the busiest crossings on the US–Canada border.
 - **Washington, D.C.** (`city:washington`)
-  - Washington was founded in 1790 on the Potomac River as a purpose-built federal capital.
+  - Washington’s site on the Potomac River was chosen in 1790 for a purpose-built federal capital.
   - Union Station opened in 1907.
   - It lies on the Northeast Corridor, the busiest passenger railway in the United States.
 - **Houston** (`city:houston`)
@@ -810,13 +911,13 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
 - **Anchorage** (`city:anchorage`)
   - Anchorage began in 1914–1915 as a tent camp for workers building the Alaska Railroad.
   - The 1964 Good Friday earthquake, magnitude 9.2, was the strongest ever recorded in North America.
-  - Its airport is one of the busiest air-cargo hubs in the world, halfway between Asia and the US.
+  - Its airport is one of the busiest air-cargo hubs in the world, on the air routes between Asia and the rest of North America.
   - Alaska lands most of the wild salmon caught in the United States.
 - **Fairbanks** (`city:fairbanks`)
   - Fairbanks grew after gold was found nearby in 1902.
   - Winter temperatures can fall below −40 °C.
 - **Prudhoe Bay** (`city:prudhoebay`)
-  - Prudhoe Bay, discovered in 1968, is the largest oil field in North America.
+  - Prudhoe Bay, discovered in 1968, is the largest oil field in the United States.
   - The Trans-Alaska Pipeline, finished in 1977, carries its oil about 1,300 km south to the port of Valdez.
   - The only road in is the gravel Dalton Highway; no railway reaches it.
 - **Dawson City** (`city:dawson`)
@@ -827,7 +928,7 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
 - **Yellowknife** (`city:yellowknife`)
   - Yellowknife grew on the north shore of Great Slave Lake after gold was found there in the 1930s.
   - Diamond mines opened in the barrens to the north-east from 1998.
-  - Its whole population was evacuated during a wildfire in 2023.
+  - Almost all of its people were evacuated during a wildfire in 2023.
 - **Victoria** (`city:victoria`)
   - Victoria, at the southern tip of Vancouver Island, began as a Hudson’s Bay Company fort in 1843.
 - **Prince Rupert** (`city:princerupert`)
@@ -850,7 +951,7 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
   - The Red River Floodway, dug in the 1960s, carries floodwater around the city.
 - **Thompson** (`city:thompson`)
   - Thompson was built in the late 1950s after nickel was discovered in the area.
-  - It is one of the largest cities in northern Manitoba.
+  - It is the largest city in northern Manitoba.
 - **Churchill** (`city:churchill`)
   - Churchill is the end of the Hudson Bay Railway, completed in 1929 to ship Prairie grain by sea.
   - It is Canada’s only deep-water Arctic port linked to the railway network.
@@ -869,7 +970,7 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
 - **Halifax** (`city:halifax`)
   - Halifax has one of the largest ice-free natural harbours in the world.
   - In 1917 a munitions ship exploded in the harbour, destroying much of the city.
-  - From 1928 to 1971 about a million immigrants entered Canada through Pier 21.
+  - From 1928 to 1971 nearly a million immigrants entered Canada through Pier 21.
   - Nova Scotia has Canada’s largest lobster fishery, and the Annapolis Valley grows apples.
 - **Corner Brook** (`city:cornerbrook`)
   - Corner Brook grew around a large paper mill built in the 1920s on the Bay of Islands.
@@ -877,7 +978,7 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
 - **St. John’s** (`city:stjohns`)
   - St. John’s is one of the oldest European-founded settlements in North America.
   - Cape Spear, just outside the city, is the easternmost point of North America outside Greenland.
-  - In 1901 Guglielmo Marconi received the first transatlantic radio signal on Signal Hill.
+  - In 1901 Guglielmo Marconi reported receiving the first transatlantic radio signal on Signal Hill.
   - Newfoundland joined Canada in 1949.
 - **Fresno** (`city:fresno`)
   - Fresno is in the middle of one of the most productive farming regions in the world.
@@ -948,7 +1049,7 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
   - Mérida was built in 1542 on the site of the Maya city of T’hó.
   - Henequen fibre, used for rope, made the city rich in the late 19th century.
   - The Chicxulub crater, left by the asteroid that wiped out the dinosaurs 66 million years ago, is centred nearby.
-  - It is on the route of the Tren Maya, a railway around the peninsula opened in 2023.
+  - It is on the route of the Tren Maya, a railway around the peninsula whose first sections opened in 2023.
 - **Tapachula** (`city:tapachula`)
   - Chiapas is Mexico’s largest coffee-producing state.
   - German immigrants founded many of the region’s coffee estates in the late 19th century.
@@ -1001,7 +1102,7 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
   - It takes about 40 litres of sap to make one litre of syrup.
   - Quebec’s producers keep a strategic reserve of syrup, from which thieves stole millions of dollars’ worth in 2011–2012.
 - **Wine** (`good:wine`)
-  - Spanish missionaries planted the first vineyards in Mexico and California.
+  - Spanish settlers and missionaries planted the first vineyards in Mexico and California.
 - **Tequila** (`good:tequila`)
   - By Mexican law it can only be made in Jalisco and parts of four other states.
 - **Salmon** (`good:salmon`)
@@ -1020,7 +1121,7 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
   - US coal production has fallen sharply since its peak in 2008.
 - **Potash** (`good:potash`)
   - Canada is the world’s largest potash producer.
-  - Most exports go by rail to ports on the Pacific coast.
+  - About half of Canada’s potash goes by rail to the United States; most overseas shipments go by rail to Pacific ports such as Vancouver.
 - **Iron Ore** (`good:iron`)
   - Minnesota’s Mesabi Range has supplied most of the iron ore mined in the United States since the 1890s.
 - **Steel** (`good:steel`)
@@ -1058,7 +1159,7 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
   - The Victoria Bridge at Montreal, opened in 1859, was the first bridge across it.
 - **Columbia** (`water:columbia`)
   - Grand Coulee Dam, finished in 1942, is the largest power station in the United States.
-  - A 1964 treaty between Canada and the US coordinates its dams.
+  - The Columbia River Treaty between Canada and the US, in force since 1964, coordinates its dams.
 - **Colorado** (`water:colorado`)
   - Hoover Dam, finished in 1936, created Lake Mead.
   - Its water is shared under the Colorado River Compact of 1922 and a 1944 treaty with Mexico.
@@ -1090,7 +1191,7 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
   - Only a few railways cross them, following river valleys such as the Skeena and the Fraser.
 - **Alaska Range** (`feature:alaskarange`)
   - The Alaska Range arcs across south-central Alaska and holds the highest mountain in North America.
-  - Denali, also known as Mount McKinley, is about 6,190 m high.
+  - Denali, about 6,190 m high, has been officially named Mount McKinley by the US federal government since 2025; Alaska and the national park still use Denali.
 - **Cascade Range** (`feature:cascades`)
   - Mount Rainier, about 4,390 m, is the highest.
   - Mount St. Helens erupted on 18 May 1980.
@@ -1105,13 +1206,13 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
 - **Sonoran Desert** (`feature:sonoran`)
   - It is the only place where the giant saguaro cactus grows wild.
 - **Chihuahuan Desert** (`feature:chihuahuan`)
-  - The Chihuahuan Desert is the largest desert in North America.
+  - The Chihuahuan Desert is usually described as the largest desert in North America.
   - Most of it is in Mexico, reaching into Texas and New Mexico.
 - **Great Plains** (`feature:greatplains`)
   - Tens of millions of bison once grazed here; they were hunted almost to extinction by the 1880s.
   - Drought and dust storms in the 1930s turned the southern plains into the Dust Bowl.
 - **Canadian Shield** (`feature:canadianshield`)
-  - Some of its rocks, near Great Slave Lake, are about 4 billion years old.
+  - Some of its rocks, north of Great Slave Lake, are about 4 billion years old.
 - **Hudson Bay** (`feature:hudsonbay`)
   - It is named after Henry Hudson, who sailed into it in 1610.
   - The Hudson’s Bay Company, chartered in 1670, ran the fur trade across its vast drainage basin.
@@ -1127,7 +1228,7 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
   - The Old River Control Structure, finished in 1963, stops the river from switching to the shorter Atchafalaya channel.
   - Coastal Louisiana has lost large areas of wetland since the 1930s.
 - **Florida Peninsula** (`feature:florida`)
-  - Its highest point is only about 105 m above sea level.
+  - Florida’s highest point, Britton Hill in the Panhandle, is only about 105 m above sea level.
 - **Baja California** (`feature:baja`)
   - Baja California is a long, mountainous, mostly desert peninsula.
   - It is about 1,200 km long.
@@ -1197,7 +1298,7 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
   - Railways built snowsheds and tunnels, such as the Connaught Tunnel (1916), to avoid avalanche paths.
 - **Arctic cold** (`event:arctic-cold`)
   - Winter in interior Alaska and the Yukon brings some of the coldest temperatures in the Northern Hemisphere outside Siberia.
-  - The lowest temperature recorded in North America, about −63 °C, was at Snag, Yukon, in February 1947.
+  - The lowest temperature recorded in mainland North America, about −63 °C, was at Snag, Yukon, in February 1947; only the Greenland ice sheet has been colder.
   - Ice fog can form over towns when the air is colder than about −35 °C.
 - **Popocatépetl** (`event:popocatepetl`)
   - Popocatépetl, “smoking mountain” in Nahuatl, rises about 70 km south-east of Mexico City.
@@ -1209,7 +1310,7 @@ Every summary or detail sentence that contains a figure, a year or a ranking wor
 - **Atlantic hurricanes** (`event:atlantic-hurricanes`)
   - Hurricane Hazel killed 81 people in and around Toronto in 1954.
   - Superstorm Sandy flooded New York’s subway and rail tunnels in 2012.
-  - Fiona in 2022 was the most intense storm on record to make landfall in Canada.
+  - Fiona in 2022 was the most intense storm on record, by air pressure, to make landfall in Canada.
 - **Central American hurricanes** (`event:caribbean-hurricanes`)
   - Hurricane Mitch in 1998 killed over 10,000 people, mostly in Honduras and Nicaragua.
   - In November 2020 Hurricanes Eta and Iota struck Nicaragua two weeks apart.
