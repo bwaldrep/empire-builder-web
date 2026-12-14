@@ -117,9 +117,15 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
         ? safe(() => deliverableDemands(content, state, cur), []).map((d) => ({ cardId: d.cardId, demandIndex: d.demandIndex }))
         : [];
     const pickupable = canAct && cityHere ? safe(() => pickupableGoods(content, state, cur), []) : [];
-    const movesLeft = Math.max(0, state.turn.speed - state.turn.moved);
-    const budgetLeft = Math.max(0, rules.buildBudgetPerTurn - state.turn.spent);
-    return { state, cur, me, over, needHandOff, viewer, canAct, lock, effMode, reach, cityHere, deliverable, pickupable, movesLeft, budgetLeft };
+    const movesLeft = state.turn.buildStarted ? 0 : Math.max(0, state.turn.speed - state.turn.moved);
+    const budgetLeft = state.turn.upgraded ? 0 : Math.max(0, rules.buildBudgetPerTurn - state.turn.spent);
+    // Boarding a ferry costs no movement, even after the last land step.
+    const port = me.position;
+    const canBoard = !movesLeft && port != null && content.map.ferries.some(({ ends: [a, b] }) => {
+      if (port !== a && port !== b) return false;
+      return checkMove(content, state, cur, [port, port === a ? b : a]).ok;
+    });
+    return { canBoard, state, cur, me, over, needHandOff, viewer, canAct, lock, effMode, reach, cityHere, deliverable, pickupable, movesLeft, budgetLeft };
   };
   let d = derive();
 
@@ -267,7 +273,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
   map.drawGesture = {
     canStart: (id) => {
       d = derive();
-      if (!d.canAct || d.effMode !== 'build' || routeMode() !== 'draw') return false;
+      if (!d.canAct || !d.budgetLeft || d.effMode !== 'build' || routeMode() !== 'draw') return false;
       return safe(() => canStartAt({ content, state: d.state, player: d.cur }, id), false);
     },
     start: (id) => {
@@ -315,6 +321,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       return propose({ kind: 'place', path: [id], ok: true, note: `Start your train in ${city.name}`, label: 'Start here' });
     }
     if (effMode === 'build') {
+      if (!budgetLeft) return toast('Building complete for this turn.');
       const start = ui.buildStart;
       if (start == null || (id === start && !ui.pending)) {
         ui.buildStart = id === start ? null : id;
@@ -532,6 +539,28 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
   let lastOverlayKey = '';
   let lastBodyTab: Tab | null = null;
 
+  const renderModes = (): Child => {
+    const { canAct, lock, effMode, movesLeft, budgetLeft, cityHere, canBoard } = d;
+    if (!canAct || lock || ui.pending) return null;
+    const moveLabel = movesLeft ? `Move · ${movesLeft} left` : canBoard ? 'Board ferry' : cityHere ? 'City actions' : 'Move complete';
+    return h(
+      'div',
+      { class: 'seg seg-wide turn-modes', role: 'group', 'aria-label': 'Map mode' },
+      h('button', {
+        class: effMode === 'move' ? 'on' : '',
+        'aria-pressed': String(effMode === 'move'),
+        disabled: !movesLeft && !canBoard && !cityHere,
+        onclick: () => setMode('move'),
+      }, moveLabel),
+      h('button', {
+        class: effMode === 'build' ? 'on' : '',
+        'aria-pressed': String(effMode === 'build'),
+        disabled: !budgetLeft,
+        onclick: () => setMode('build'),
+      }, budgetLeft ? `Build · ${money(budgetLeft)} left` : 'Build complete'),
+    );
+  };
+
   const renderBar = (): Child => {
     const { me, cur, canAct, cityHere, effMode, lock, budgetLeft, movesLeft, state } = d;
     const p = ui.pending;
@@ -547,7 +576,12 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       return h(
         'div',
         { class: `ctx-bar${p.ok ? '' : ' ctx-bad'}${p.drawn ? ' ctx-propose' : ''}` },
-        h('span', { class: 'ctx-text' }, p.note),
+        h(
+          'span',
+          { class: 'ctx-text' },
+          p.note,
+          p.ok && !lock && (movesLeft > 0 || d.canBoard) && (p.kind === 'build' || p.kind === 'ferry') && ' · Ends movement',
+        ),
         p.drawn && p.path.length > 2 && h('button', { class: 'btn btn-small btn-ghost', onclick: undoLast, 'aria-label': 'Undo the last segment' }, 'Undo last'),
         h('button', { class: 'btn btn-small btn-ghost', onclick: () => ((ui.pending = null), schedule()) }, 'Cancel'),
         p.ok && h('button', { class: 'btn btn-small btn-primary', onclick: () => commit(p) }, 'Confirm'),
@@ -565,20 +599,23 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
         onLearn,
       });
     }
+    if (canAct && !budgetLeft && effMode === 'build') {
+      return h('div', { class: 'ctx-bar ctx-hint' }, 'Building complete. End your turn when ready.');
+    }
     if (canAct && effMode === 'build') {
       const route = routeMode();
       // While drawing, keep this bar's layout (same height): a resize would shift the map under the finger.
       const text = ui.draft
-        ? 'Drawing · back up to undo · lift to build'
+        ? 'Drag back to undo · Lift to finish'
         : route === 'draw' && ui.buildStart == null
           ? 'Drag from your track or a capital'
           : ui.buildStart == null
-            ? 'Build: tap a start milepost'
+            ? 'Tap a capital or your track'
             : 'Now tap a destination';
       return h(
         'div',
         { class: 'ctx-bar ctx-hint ctx-build' },
-        h('span', { class: 'ctx-text' }, ui.draft ? text : `${text} · ${money(budgetLeft)} left`),
+        h('span', { class: 'ctx-text' }, lock === 'initial' && !ui.draft ? `${text} · ${money(budgetLeft)} left` : text),
         h(
           'div',
           { class: 'seg seg-mini', role: 'radiogroup', 'aria-label': 'Route: Auto picks the cheapest route between two taps; Draw lets you drag your own' },
@@ -591,19 +628,18 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
             ),
           ),
         ),
-        lock !== 'initial' && h('button', { class: 'btn btn-small btn-ghost', onclick: () => setMode('move') }, 'Move mode'),
+        !lock && (movesLeft > 0 || d.canBoard) && h('span', { class: 'hint' }, 'Building ends movement.'),
       );
     }
     if (canAct && effMode === 'place') {
       return h('div', { class: 'ctx-bar ctx-hint' }, h('span', { class: 'ctx-text' }, 'Tap a city on your track to place your train'));
     }
     if (canAct && effMode === 'move' && state.phase === 'play') {
-      return h(
-        'div',
-        { class: 'ctx-bar ctx-hint' },
-        h('span', { class: 'ctx-text' }, `Move: tap a destination · ${movesLeft} move${movesLeft === 1 ? '' : 's'} left`),
-        h('button', { class: 'btn btn-small btn-ghost', onclick: () => setMode('build') }, 'Build mode'),
-      );
+      const hint = movesLeft ? 'Tap a destination on track.'
+        : d.canBoard ? 'Tap the far port to board.'
+        : budgetLeft ? 'Movement complete. Build or end your turn.'
+        : 'Movement and building complete.';
+      return h('div', { class: 'ctx-bar ctx-hint' }, h('span', { class: 'ctx-text' }, hint));
     }
     return null;
   };
@@ -647,10 +683,10 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
           canAct,
           mode: ui.mode,
           lock,
-          onMode: setMode,
-          onUpgrade: (to) => store.dispatch({ type: 'upgrade', player: cur, to }),
+          onUpgrade: (to) => {
+            if (store.dispatch({ type: 'upgrade', player: cur, to }).ok) setMode('move');
+          },
           onDiscard: () => store.dispatch({ type: 'discardHand', player: cur }),
-          onEndTurn: endTurn,
         });
       default:
         return logPanel(content, state, store.aiLog);
@@ -763,7 +799,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
 
   const render = () => {
     d = derive();
-    const { state, me, cur, over, lock, canAct, effMode, reach } = d;
+    const { state, me, cur, over, lock, canAct } = d;
     pruneEvents(state);
 
     // reset per-turn UI state
@@ -778,6 +814,8 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       if (lock === 'place' && me.kind === 'human') ui.tab = 'actions';
       d = derive();
     }
+
+    const { effMode, reach } = d;
 
     // optional quick quiz question at the start of a human turn (once the turn is revealed)
     if (learn.enabled && canAct && state.phase === 'play' && ui.quizKey !== turnKey) {
@@ -809,7 +847,9 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
     );
     handle.setAttribute('aria-expanded', String(ui.sheetOpen));
 
-    mount(barEl, renderBar());
+    const refocusMode = barEl.querySelector('.turn-modes button:focus');
+    mount(barEl, renderModes(), renderBar());
+    if (refocusMode) barEl.querySelector<HTMLButtonElement>('.turn-modes .on')?.focus({ preventScroll: true });
     mount(
       tabsEl,
       TABS.map(([t, label]) =>

@@ -1,5 +1,5 @@
 /** Bottom-sheet panels. Each is a pure function of (content, state, ui props) -> element. */
-import { connectedCapitals, winCashOf } from '../../engine/index.ts';
+import { canDiscardHand, connectedCapitals, winCashOf } from '../../engine/index.ts';
 import type { CityDef, GameContent, GameState, TrainType } from '../../engine/types.ts';
 import { confirmButton, playerChip } from '../components/common.ts';
 import { h } from '../dom.ts';
@@ -38,7 +38,7 @@ export function contractsPanel(o: {
       h(
         'p',
         { class: 'hint contracts-intro' },
-        `${me.hand.length} contract cards. Each offers 3 options: deliver ONE and the whole card is replaced by a new one.`,
+        'Tap a delivery to highlight suppliers and destination. Deliver one option to replace the card.',
       ),
     me.hand.map((cardId, cardNo) => {
       const card = contractById(content, cardId);
@@ -117,7 +117,7 @@ export function trainPanel(o: {
   const goods = goodsOf(content);
   const here = me.position != null ? mapModel(content).cityAt.get(me.position) : undefined;
   const isTurn = pid === state.turn.player;
-  const movesLeft = Math.max(0, state.turn.speed - state.turn.moved);
+  const movesLeft = state.turn.buildStarted ? 0 : Math.max(0, state.turn.speed - state.turn.moved);
   const kv = (k: string, ...v: (Node | string | false | null)[]) => h('div', { class: 'kv' }, h('span', null, k), h('b', null, ...v));
   const cap = spec?.capacity ?? 0;
   return h(
@@ -162,16 +162,12 @@ export function actionsPanel(o: {
   canAct: boolean;
   mode: Mode;
   lock: 'initial' | 'place' | null;
-  onMode: (m: Mode) => void;
   onUpgrade: (to: TrainType) => void;
   onDiscard: () => void;
-  onEndTurn: () => void;
 }): HTMLElement {
   const { content, state, canAct, mode, lock } = o;
   const me = state.players[state.turn.player];
   const rules = content.rules;
-  const budgetLeft = Math.max(0, rules.buildBudgetPerTurn - state.turn.spent);
-  const movesLeft = Math.max(0, state.turn.speed - state.turn.moved);
   const spec = rules.trains[me.train];
   const round = state.initialIndex < state.players.length ? 1 : 2;
   return h(
@@ -181,12 +177,7 @@ export function actionsPanel(o: {
       ? h('p', { class: 'banner' }, h('b', null, 'Build only'), ` — opening round ${round} of ${rules.initialBuildTurns}. Start from a capital: tap a start milepost, then a destination.`)
       : lock === 'place'
         ? h('p', { class: 'banner' }, h('b', null, 'Place your train'), ' — tap any city on your track.')
-        : h(
-            'div',
-            { class: 'seg seg-wide', role: 'group', 'aria-label': 'Map mode' },
-            h('button', { class: mode === 'move' ? 'on' : '', disabled: !canAct, onclick: () => o.onMode('move') }, `Move · ${movesLeft} left`),
-            h('button', { class: mode === 'build' ? 'on' : '', disabled: !canAct, onclick: () => o.onMode('build') }, `Build · ${money(budgetLeft)} left`),
-          ),
+        : null,
     h(
       'p',
       { class: 'hint' },
@@ -194,28 +185,25 @@ export function actionsPanel(o: {
         ? 'Build: tap a start milepost (a capital or your track), then a destination — or set Route to Draw and drag your own line along the dots. Building ends movement for this turn.'
         : lock === 'place'
           ? 'Your train can start at any city your track reaches.'
-          : 'Move: tap a destination on track. Using an opponent’s track costs a fee.',
+          : 'Using an opponent’s track costs a fee.',
     ),
     state.phase === 'play' &&
       spec &&
       spec.upgradesTo.length > 0 && [
-        h('h3', { class: 'section-label' }, `Upgrade train (${money(rules.upgradeCost)}, uses this turn’s build)`),
+        h('h3', { class: 'section-label' }, `Upgrade train (${money(rules.upgradeCost)}, ends movement and building)`),
         h(
           'div',
           { class: 'stack' },
           spec.upgradesTo.map((t) => {
             const s = rules.trains[t];
-            return confirmButton(`${s.name} — speed ${s.speed}, capacity ${s.capacity}`, () => o.onUpgrade(t), { disabled: !canAct });
+            return confirmButton(`${s.name} — speed ${s.speed}, capacity ${s.capacity}`, () => o.onUpgrade(t), { disabled: !canAct || state.turn.spent > 0 });
           }),
         ),
       ],
-    h('h3', { class: 'section-label' }, 'Turn'),
-    h(
-      'div',
-      { class: 'row-2' },
-      state.phase === 'play' && confirmButton('Discard hand', o.onDiscard, { disabled: !canAct, confirmLabel: 'Discard all 3?' }),
-      h('button', { class: 'btn btn-primary', disabled: !canAct, onclick: o.onEndTurn }, 'End turn'),
-    ),
+    state.phase === 'play' && confirmButton('Discard hand', o.onDiscard, {
+      disabled: !canAct || !canDiscardHand(state, me.id),
+      confirmLabel: 'Discard all and end turn?',
+    }),
   );
 }
 
