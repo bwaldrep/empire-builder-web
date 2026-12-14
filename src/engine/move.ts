@@ -312,11 +312,14 @@ export function findPath(
   from: MilepostId,
   to: MilepostId,
   mode: 'move' | 'build',
+  opts: { newOnly?: boolean } = {},
 ): MilepostId[] | null {
   const map = content.map;
   if (!isValidMilepost(map, from) || !isValidMilepost(map, to) || !state.players[player]) return null;
   if (from === to) return [from];
-  return mode === 'move' ? findMovePath(content, state, player, from, to) : findBuildPath(content, state, player, from, to);
+  return mode === 'move'
+    ? findMovePath(content, state, player, from, to)
+    : findBuildPath(content, state, player, from, to, opts.newOnly === true);
 }
 
 function findMovePath(content: GameContent, state: GameState, player: number, from: MilepostId, to: MilepostId) {
@@ -361,7 +364,12 @@ function findMovePath(content: GameContent, state: GameState, player: number, fr
   return null;
 }
 
-function findBuildPath(content: GameContent, state: GameState, player: number, from: MilepostId, to: MilepostId) {
+/**
+ * Cheapest build route. Own track and capital-cluster edges cost 0, so between two points already
+ * on the player's network the cheapest route is usually existing track. With `newOnly`, free edges
+ * are skipped and the route consists only of new segments (used to close loops / build shortcuts).
+ */
+function findBuildPath(content: GameContent, state: GameState, player: number, from: MilepostId, to: MilepostId, newOnly: boolean) {
   const idx = getMapIndex(content.map);
   const touching = playersTouching(state, content);
   const W = 1000;
@@ -381,6 +389,7 @@ function findBuildPath(content: GameContent, state: GameState, player: number, f
     for (const b of idx.neighbours[a]) {
       const c = edgeBuildCost(content, state, player, a, b, touching);
       if (!c.ok) continue;
+      if (newOnly && c.cost === 0) continue;
       const k = key + c.cost * W + 1;
       if (best[b] <= k) continue;
       best[b] = k;

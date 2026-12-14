@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { C, act, fail, giveTrack, newGame, playGame, resetTurn } from './__fixtures__/helpers.ts';
 import { id, threePlayers, twoPlayers } from './__fixtures__/tiny.ts';
-import { buildCost, checkBuildPath, connectedCapitals, edgeKey, findPath, legalUpgrades, reachable, terrainAt } from './index.ts';
+import { buildCost, checkBuildPath, connectedCapitals, edgeKey, findPath, legalUpgrades, pathBuildCost, reachable, terrainAt } from './index.ts';
 import type { GameContent, GameState } from './types.ts';
 
 const p0 = (s: GameState) => s.turn.player;
@@ -275,5 +275,28 @@ describe('connected capitals', () => {
     assert.deepEqual(connectedCapitals(C, s, 0).sort(), ['alba', 'brack']);
     // A different cluster milepost still counts as the same capital.
     assert.deepEqual(connectedCapitals(C, s, 1), []);
+  });
+});
+
+describe('shortcuts and loops (newOnly build routes)', () => {
+  it('routes over new track only when both ends are already on your network', () => {
+    const s = playGame();
+    const P = p0(s);
+    const t = structuredClone(s);
+    giveTrack(t, P, [id(5, 3), id(5, 4), id(5, 5), id(5, 6)]);
+    const cheapest = findPath(C, t, P, id(5, 3), id(5, 6), 'build')!;
+    assert.equal(pathBuildCost(C, t, P, cheapest), 0, 'cheapest route is the existing track');
+    const shortcut = findPath(C, t, P, id(5, 3), id(5, 6), 'build', { newOnly: true })!;
+    assert.ok(shortcut && shortcut.length >= 2);
+    assert.equal(shortcut[0], id(5, 3));
+    assert.equal(shortcut[shortcut.length - 1], id(5, 6));
+    for (let i = 0; i + 1 < shortcut.length; i++) {
+      assert.equal(t.track[edgeKey(shortcut[i], shortcut[i + 1])], undefined, 'every segment is new');
+    }
+    const chk = checkBuildPath(C, t, P, shortcut);
+    assert.ok(chk.ok);
+    assert.equal(chk.segments.length, shortcut.length - 1);
+    const after = act(t, { type: 'build', player: P, path: shortcut });
+    assert.equal(after.track[edgeKey(shortcut[0], shortcut[1])], P);
   });
 });

@@ -3,7 +3,7 @@
  * bottom sheet. All rule decisions come from the engine; this file only
  * turns taps into previews and Actions.
  */
-import { checkBuildPath, checkMove, deliverableDemands, findPath, pickupableGoods, reachable } from '../../engine/index.ts';
+import { checkBuildPath, checkMove, deliverableDemands, findPath, pathBuildCost, pickupableGoods, reachable } from '../../engine/index.ts';
 import type { GameContent, GameState, MilepostId } from '../../engine/types.ts';
 import { exportGame } from '../../storage/index.ts';
 import { playerChip } from '../components/common.ts';
@@ -175,7 +175,12 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
           note: ok ? `Build the ${ferry.name} ferry for ${money(ferry.cost)}` : `${ferry.name} costs ${money(ferry.cost)} — over budget`,
         });
       }
-      const path = safe(() => findPath(content, state, cur, start, id, 'build'), null);
+      let path = safe(() => findPath(content, state, cur, start, id, 'build'), null);
+      // Both ends already on your network: the cheapest route is your existing track (nothing to
+      // build). Plan a route of new track only, so loops and shortcuts can be built.
+      if (path && path.length >= 2 && (safe(() => pathBuildCost(content, state, cur, path!), null) ?? 1) === 0) {
+        path = safe(() => findPath(content, state, cur, start, id, 'build', { newOnly: true }), null);
+      }
       if (!path || path.length < 2) {
         ui.pending = null;
         toast('No buildable route from the selected start', 'error');
