@@ -191,7 +191,7 @@ export function actionsPanel(o: {
       'p',
       { class: 'hint' },
       mode === 'build' || lock === 'initial'
-        ? 'Build: tap a start milepost (a capital or your track), then a destination. Building ends movement for this turn.'
+        ? 'Build: tap a start milepost (a capital or your track), then a destination — or set Route to Draw and drag your own line along the dots. Building ends movement for this turn.'
         : lock === 'place'
           ? 'Your train can start at any city your track reaches.'
           : 'Move: tap a destination on track. Using an opponent’s track costs a fee.',

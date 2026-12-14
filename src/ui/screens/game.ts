@@ -130,7 +130,8 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
     const end = p.path[p.path.length - 1];
     if (p.kind === 'build') {
       if (store.dispatch({ type: 'build', player: cur, path: p.path }).ok) {
-        ui.buildStart = end;
+        // drawn routes start from wherever the next drag begins; taps continue from the end
+        ui.buildStart = p.drawn ? null : end;
         ui.pending = null;
       }
     } else if (p.kind === 'ferry' && p.ferryId) {
@@ -214,8 +215,10 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
     if (!chk.ok) p = { kind: 'build', path, ok: false, label: 'blocked', note: chk.error, drawn: true };
     else {
       const segs = chk.segments.length;
-      const main = `Build ${segs} segment${segs === 1 ? '' : 's'} for ${money(chk.cost)} · ${money(Math.max(0, budgetLeft - chk.cost))} left after`;
-      p = { kind: 'build', path, ok: true, label: money(chk.cost), note: trimNote ? `${trimNote} · ${main}` : main, drawn: true };
+      const segText = `${segs} segment${segs === 1 ? '' : 's'}`;
+      const leftText = `${money(Math.max(0, budgetLeft - chk.cost))} left after`;
+      const note = trimNote ? `${trimNote}: ${money(chk.cost)} · ${segText} · ${leftText}` : `Build ${segText} for ${money(chk.cost)} · ${leftText}`;
+      p = { kind: 'build', path, ok: true, label: money(chk.cost), note, drawn: true };
     }
     if (ask || trimNote) {
       ui.pending = p;
@@ -240,12 +243,11 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       );
       return schedule();
     }
-    const cost = evaluateRoute(routeCtx(dr), t.path).cost;
     const trimNote = !t.trimmed
       ? null
       : t.reason === 'over'
-        ? `Trimmed to what you can afford: ${money(cost)}`
-        : `Trimmed where the route breaks a rule (${t.error ?? 'illegal'})`;
+        ? 'Trimmed to what you can afford'
+        : `${(t.error ?? 'That track cannot be built').replace(/\.$/, '')} — trimmed`;
     proposeDrawn(t.path, trimNote, false);
   };
 
@@ -541,13 +543,10 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
         h('button', { class: 'btn btn-small', onclick: () => store.skipAi() }, 'Skip ›'),
       );
     }
-    if (canAct && ui.draft) {
-      return h('div', { class: 'ctx-bar ctx-hint' }, h('span', { class: 'ctx-text' }, 'Drawing: slide along the dots, back up to undo, lift to finish'));
-    }
     if (canAct && p) {
       return h(
         'div',
-        { class: `ctx-bar${p.ok ? '' : ' ctx-bad'}` },
+        { class: `ctx-bar${p.ok ? '' : ' ctx-bad'}${p.drawn ? ' ctx-propose' : ''}` },
         h('span', { class: 'ctx-text' }, p.note),
         p.drawn && p.path.length > 2 && h('button', { class: 'btn btn-small btn-ghost', onclick: undoLast, 'aria-label': 'Undo the last segment' }, 'Undo last'),
         h('button', { class: 'btn btn-small btn-ghost', onclick: () => ((ui.pending = null), schedule()) }, 'Cancel'),
@@ -568,8 +567,10 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
     }
     if (canAct && effMode === 'build') {
       const route = routeMode();
-      const text =
-        route === 'draw' && ui.buildStart == null
+      // While drawing, keep this bar's layout (same height): a resize would shift the map under the finger.
+      const text = ui.draft
+        ? 'Drawing · back up to undo · lift to build'
+        : route === 'draw' && ui.buildStart == null
           ? 'Drag from your track or a capital'
           : ui.buildStart == null
             ? 'Build: tap a start milepost'
@@ -577,7 +578,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       return h(
         'div',
         { class: 'ctx-bar ctx-hint ctx-build' },
-        h('span', { class: 'ctx-text' }, `${text} · ${money(budgetLeft)} left`),
+        h('span', { class: 'ctx-text' }, ui.draft ? text : `${text} · ${money(budgetLeft)} left`),
         h(
           'div',
           { class: 'seg seg-mini', role: 'radiogroup', 'aria-label': 'Route: Auto picks the cheapest route between two taps; Draw lets you drag your own' },

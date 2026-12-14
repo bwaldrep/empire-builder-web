@@ -68,7 +68,9 @@ src/
    the UI replays with short animations. The AI uses only the public engine helpers + its own hand.
 6. **Mobile UX.** Portrait-first. One-thumb bottom sheet for contracts/train/actions; map takes
    the rest. Build mode: tap a start milepost, then tap a destination; the engine's cheapest
-   build path is previewed with its cost; confirm to commit. Move mode: tap destination,
+   build path is previewed with its cost; confirm to commit. Route "Draw" (setting `buildRoute`):
+   drag a finger from your track / a capital along the dots to build exactly that line, with a live
+   per-segment verdict from the engine (`ui/map/draw-route.ts`, pure + tested). Move mode: tap destination,
    preview path + fees, confirm. Large hit targets (snap to nearest milepost within ~24px).
 
 ## Milestones

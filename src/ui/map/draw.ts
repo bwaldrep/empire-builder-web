@@ -210,28 +210,36 @@ const ROUTE_TONE = {
 function drawRouteWorld(ctx: CanvasRenderingContext2D, m: MapModel, r: RouteDraft, tw: number, px: number) {
   const { path, segs } = r;
   const w = Math.max(4 * px, tw * 0.9);
+  const dash = [S * 0.26, S * 0.24];
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  if (path.length > 1) {
-    ctx.strokeStyle = 'rgba(12,18,20,0.85)';
-    ctx.lineWidth = w + 3.5 * px;
+  const seg = (i: number) => {
     ctx.beginPath();
-    path.forEach((id, i) => (i ? ctx.lineTo(m.xs[id], m.ys[id]) : ctx.moveTo(m.xs[id], m.ys[id])));
+    ctx.moveTo(m.xs[path[i]], m.ys[path[i]]);
+    ctx.lineTo(m.xs[path[i + 1]], m.ys[path[i + 1]]);
     ctx.stroke();
+  };
+  // dark casing: solid under buildable / own track, dashed under problems (the map shows through
+  // the gaps, so an over-budget amber never reads as a player's orange track)
+  ctx.strokeStyle = 'rgba(12,18,20,0.88)';
+  ctx.lineWidth = w + 3.5 * px;
+  for (let i = 0; i + 1 < path.length; i++) {
+    const st = segs[i] ?? 'bad';
+    ctx.setLineDash(st === 'over' || st === 'bad' ? dash : []);
+    ctx.lineCap = st === 'over' || st === 'bad' ? 'butt' : 'round';
+    seg(i);
   }
   for (let i = 0; i + 1 < path.length; i++) {
     const st = segs[i] ?? 'bad';
-    const a = path[i];
-    const b = path[i + 1];
-    ctx.strokeStyle = st === 'ok' || st === 'free' ? r.color : ROUTE_TONE[st];
-    ctx.globalAlpha = st === 'free' ? 0.5 : 1;
-    ctx.lineWidth = st === 'free' ? w * 0.6 : w;
-    ctx.setLineDash(st === 'over' || st === 'bad' ? [S * 0.32, S * 0.22] : []);
-    ctx.beginPath();
-    ctx.moveTo(m.xs[a], m.ys[a]);
-    ctx.lineTo(m.xs[b], m.ys[b]);
-    ctx.stroke();
+    const problem = st === 'over' || st === 'bad';
+    ctx.strokeStyle = problem ? ROUTE_TONE[st] : r.color;
+    ctx.globalAlpha = st === 'free' ? 0.55 : 1;
+    ctx.lineWidth = st === 'free' ? w * 0.6 : problem ? w * 0.8 : w;
+    ctx.setLineDash(problem ? dash : []);
+    ctx.lineCap = problem ? 'butt' : 'round';
+    seg(i);
   }
+  ctx.lineCap = 'round';
   ctx.setLineDash([]);
   ctx.globalAlpha = 1;
   // milepost dots (status of the segment entering them), start ring and head ring
