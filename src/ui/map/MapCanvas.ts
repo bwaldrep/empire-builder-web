@@ -447,7 +447,16 @@ export class MapCanvas {
       this.pinch = null;
       this.longPressed = false;
       if (e.type === 'pointercancel') this.drawGesture?.cancel();
-      else this.drawGesture?.end();
+      else {
+        // the last move may have been coalesced into the lift: count where the finger left
+        if (dr.phase === 'active') {
+          const lp = this.local(e);
+          const w = this.worldOf(lp);
+          const id = nearestMilepost(this.model, w.wx, w.wy, DRAW_SNAP);
+          if (id != null) this.drawGesture?.move(id, lp.x, lp.y);
+        }
+        this.drawGesture?.end();
+      }
       return;
     }
     if (dr?.phase === 'candidate' && this.pointers.size === 0) this.drawing = null;
