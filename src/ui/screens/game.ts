@@ -4,7 +4,7 @@
  * turns taps into previews and Actions.
  */
 import { checkBuildPath, checkMove, deliverableDemands, findPath, pathBuildCost, pickupableGoods, reachable } from '../../engine/index.ts';
-import type { GameContent, GameState, MilepostId } from '../../engine/types.ts';
+import type { EdgeKey, EventCard, GameContent, GameState, MilepostId } from '../../engine/types.ts';
 import { exportGame } from '../../storage/index.ts';
 import { playerChip } from '../components/common.ts';
 import { toast } from '../components/toasts.ts';
@@ -15,7 +15,12 @@ import type { MapScene } from '../map/draw.ts';
 import { mapModel } from '../map/geometry.ts';
 import { MapCanvas } from '../map/MapCanvas.ts';
 import type { WorldPoint } from '../map/MapCanvas.ts';
-import { atlasAt, entryMilepost } from '../learn/atlas-data.ts';
+import { atlasAt, drawnEvents, entryMilepost } from '../learn/atlas-data.ts';
+import { openEventCard } from '../learn/atlas-card.ts';
+import { eventArea, eventLabel, removedTrack } from '../map/event-area.ts';
+import type { EventArea } from '../map/event-area.ts';
+import { eventChip } from '../map/event-chips.ts';
+import type { EventChip } from '../map/event-chips.ts';
 import { LearnController } from '../learn/controller.ts';
 import { getLearn, quizDue } from '../learn/learn-settings.ts';
 import { askTurnQuestion } from '../learn/quiz.ts';
@@ -247,7 +252,52 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
     ui.sheetOpen = false;
     schedule();
   };
-  const learn = new LearnController(content, { onShowOnMap: showOnMap });
+  // ------------------------------------------------------------------ events on the map
+  /** Track a flood washed away when it was drawn (shown faint while the flood lasts). */
+  const washed = new Map<number, EdgeKey[]>();
+  /** Instant events (derailment) kept on the map until the drawer's next turn begins. */
+  let recent: { area: EventArea; drawer: number; turn: number }[] = [];
+  const pruneEvents = (state: GameState) => {
+    for (const id of washed.keys()) if (!state.activeEvents.some((a) => a.cardId === id)) washed.delete(id);
+    recent = recent.filter((r) => !(state.turn.player === r.drawer && state.turn.number > r.turn) && state.phase !== 'gameOver');
+  };
+  const activeAreas = (state: GameState): EventArea[] => {
+    const out: EventArea[] = [];
+    for (const a of state.activeEvents) {
+      const area = eventArea(content, state, a.cardId, washed.get(a.cardId));
+      if (area) out.push(area);
+    }
+    for (const r of recent) out.push(r.area);
+    return out;
+  };
+  const areaOf = (cardId: number): EventArea | null =>
+    activeAreas(store.state).find((a) => a.cardId === cardId) ?? eventArea(content, store.state, cardId, washed.get(cardId));
+  const unsubEvents = store.onAction((a, prev, next) => {
+    for (const ev of drawnEvents(content, prev, next)) {
+      if (ev.effect.type === 'flood') washed.set(ev.id, removedTrack(prev, next));
+      // trains are judged where they stood when the card was drawn
+      const area = eventArea(content, ev.effect.type === 'derailment' ? prev : next, ev.id, washed.get(ev.id));
+      if (!area || !area.bounds.length) continue;
+      if (ev.effect.type === 'derailment') recent.push({ area, drawer: a.player, turn: next.turn.number });
+      map.flash(area); // a short pulse where it hit (the camera stays put)
+    }
+  });
+  /** Collapse the sheet, fit the map to the event's area and pulse it. */
+  const showEvent = (cardId: number) => {
+    const area = areaOf(cardId);
+    if (!area || !area.bounds.length) return;
+    ui.sheetOpen = false;
+    render();
+    // wait for the sheet to collapse (the map grows) before fitting
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (!alive) return;
+        map.fitTo(area.bounds);
+        map.flash(area, 250);
+      }),
+    );
+  };
+  const learn = new LearnController(content, { onShowOnMap: showOnMap, onShowEvent: (ev) => showEvent(ev.id) });
   const unsubLearn = store.onAction((a, prev, next) => learn.onAction(a, prev, next));
   const learnAt = (at: WorldPoint) => {
     const id = atlasAt(content, at.wx, at.wy, Math.max(S * 1.2, 24 * at.perPx));
@@ -288,7 +338,8 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
   // ------------------------------------------------------------------- layout
   const topbar = h('header', { class: 'topbar' });
   const fab = h('button', { class: 'fab', 'aria-label': 'Centre on train, tap again for the whole map', onclick: locate }, '⌖');
-  const mapArea = h('div', { class: 'map-area' }, map.el, fab);
+  const chipsEl = h('div', { class: 'event-chips', role: 'list', 'aria-label': 'Events in force' });
+  const mapArea = h('div', { class: 'map-area' }, map.el, chipsEl, fab);
   const barEl = h('div', { class: 'bar-slot' });
   const tabsEl = h('div', { class: 'sheet-tabs', role: 'tablist' });
   const bodyEl = h('div', { class: 'sheet-body' });
@@ -488,9 +539,51 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
     mount(overlayEl, parts);
   };
 
+  let lastChipsKey = '';
+  const renderChips = (state: GameState) => {
+    const humans = humansOf(state);
+    const untilOf = (p: number) => {
+      const pl = state.players[p];
+      if (!pl) return null;
+      return humans.length === 1 && pl.kind === 'human' ? 'until your turn' : `until ${pl.name}’s turn`;
+    };
+    const items: (EventChip & { by: number })[] = [];
+    const add = (card: EventCard | undefined, by: number) => {
+      if (!card || items.some((i) => i.card.id === card.id)) return;
+      const l = eventLabel(content, card);
+      items.push({ card, icon: l.icon, text: l.text, until: untilOf(by), kind: card.effect.type, by });
+    };
+    for (const a of state.activeEvents) add(content.events.find((e) => e.id === a.cardId), a.expiresAtTurnOf);
+    for (const r of recent) add(content.events.find((e) => e.id === r.area.cardId), r.drawer);
+    const key = items.map((i) => `${i.card.id}:${i.until}`).join('|');
+    if (key === lastChipsKey) return;
+    lastChipsKey = key;
+    // keep the chip row clear when fitting the map (after layout, so its height is known)
+    requestAnimationFrame(() => alive && map.setInsetTop(chipsEl.childElementCount ? chipsEl.offsetHeight + 4 : 0));
+    mount(
+      chipsEl,
+      items.map((i) =>
+        h(
+          'div',
+          { role: 'listitem' },
+          eventChip(
+            i,
+            () => showEvent(i.card.id),
+            () =>
+              openEventCard(content, i.card, store.state.players[i.by]?.name ?? null, learn.enabled && getLearn().learningToasts, {
+                onShowOnMap: showOnMap,
+                onShowEvent: (ev) => showEvent(ev.id),
+              }),
+          ),
+        ),
+      ),
+    );
+  };
+
   const render = () => {
     d = derive();
     const { state, me, cur, over, lock, canAct, effMode, reach } = d;
+    pruneEvents(state);
 
     // reset per-turn UI state
     const turnKey = `${state.turn.number}:${cur}`;
@@ -580,7 +673,9 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       targetCities: selDem ? [selDem.cityId] : [],
       supplyCities: selDem ? (model.suppliers.get(selDem.goodId) ?? []).map((c) => c.id) : [],
       anim: store.anim,
+      events: activeAreas(state),
     };
+    renderChips(state);
     map.setScene(scene);
     renderOverlays();
   };
@@ -597,7 +692,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
 
   // Test hook for local automation only (never on a deployed origin).
   if (location.hostname === 'localhost') {
-    (window as unknown as Record<string, unknown>).__chalkline = { store, map, model, content };
+    (window as unknown as Record<string, unknown>).__chalkline = { store, map, model, content, showEvent };
   }
 
   const unsub = store.subscribe(schedule);
@@ -608,6 +703,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
   return () => {
     alive = false;
     unsubLearn();
+    unsubEvents();
     learn.dispose();
     unsub();
     unsubSettings();

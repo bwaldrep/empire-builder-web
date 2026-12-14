@@ -13,6 +13,7 @@ import { contractById, money } from '../engine-helpers.ts';
 import { openAtlasCard, openEventCard } from './atlas-card.ts';
 import type { CardOptions } from './atlas-card.ts';
 import { atlasOf, cityLine, drawnEvents, entryOf, firstSentence, unlocksForAction } from './atlas-data.ts';
+import { effectHasArea } from '../map/event-area.ts';
 import { getLearn } from './learn-settings.ts';
 import { unlock } from './progress.ts';
 
@@ -110,8 +111,20 @@ export class LearnController {
     if (!next) return;
     const learning = getLearn().learningToasts;
     if (!learning || !this.enabled) {
-      // learning off, or a pack without an atlas: a plain toast is enough
-      toast(`${next.ev.name}: ${next.ev.text}`, 'info');
+      // learning off, or a pack without an atlas: a plain toast is enough (+ "Show on map")
+      const show = this.cardOpts.onShowEvent;
+      if (show && effectHasArea(next.ev.effect)) {
+        const ev = next.ev;
+        let dismiss = () => undefined as void;
+        const body = h(
+          'div',
+          { class: 'learn-toast' },
+          h('b', null, ev.name),
+          h('span', { class: 'learn-fact' }, ev.text),
+          h('button', { class: 'link learn-more', onclick: () => (dismiss(), show(ev)) }, 'Show on map'),
+        );
+        dismiss = richToast(body, 'info', 8000);
+      } else toast(`${next.ev.name}: ${next.ev.text}`, 'info');
       this.pumpEvents();
       return;
     }

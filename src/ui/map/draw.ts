@@ -5,6 +5,9 @@
  */
 import type { GameContent, GameState, MilepostId } from '../../engine/types.ts';
 import { paletteFor, traceShape } from '../palette.ts';
+import { drawEventsOver, drawEventsUnder, drawFlash } from './draw-events.ts';
+import type { EventFlash } from './draw-events.ts';
+import type { EventArea } from './event-area.ts';
 import { type MapLabel, type MapModel, S } from './geometry.ts';
 
 export interface Camera {
@@ -41,6 +44,17 @@ export interface MapScene {
   targetCities: string[];
   supplyCities: string[];
   anim: TrainAnim | null;
+  /** Areas of active events (plus just-drawn instant ones, e.g. a derailment). */
+  events?: readonly EventArea[];
+  /** Transient pulses (set by MapCanvas.flash). */
+  flashes?: readonly EventFlash[];
+}
+
+const ferryCache = new WeakMap<GameContent, Map<string, [number, number]>>();
+function ferryEnds(content: GameContent): Map<string, [number, number]> {
+  let f = ferryCache.get(content);
+  if (!f) ferryCache.set(content, (f = new Map(content.map.ferries.map((x) => [x.id, x.ends]))));
+  return f;
 }
 
 export const COLORS = {
@@ -362,6 +376,11 @@ export function drawMap(
   }
   ctx.fill();
 
+  // active events: tints, flooded crossings, closed ferries (above terrain, below track)
+  const events = scene.events ?? [];
+  const view = { scale, spacing, vis };
+  drawEventsUnder(ctx, m, events, view, ferryEnds(content));
+
   // player track
   const tw = Math.max(2.6 * px, S * 0.3);
   const byPlayer = new Map<number, [number, number][]>();
@@ -486,6 +505,10 @@ export function drawMap(
     ctx.stroke();
   }
 
+  // event pulses ("Show on map", or a just-drawn event)
+  let flashing = false;
+  for (const f of scene.flashes ?? []) if (drawFlash(ctx, m, f, view, now, ferryEnds(content))) flashing = true;
+
   // preview path
   const pv = scene.preview;
   if (pv && pv.path.length > 1) {
@@ -514,6 +537,9 @@ export function drawMap(
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const sx = (id: number) => m.xs[id] * scale + tx;
   const sy = (id: number) => m.ys[id] * scale + ty;
+
+  // event marks at constant screen size: strike badges, closed-ferry crosses, derailment rings
+  drawEventsOver(ctx, m, events, view, sx, sy, ferryEnds(content));
 
   // city labels: placed first (capitals, then towns, then villages) so geography
   // labels can avoid them; a label that collides tries above its marker, then is dropped
@@ -651,5 +677,5 @@ export function drawMap(
     bubble(ctx, sx(end), sy(end), pv.label, pv.ok);
   }
 
-  return animating;
+  return animating || flashing;
 }

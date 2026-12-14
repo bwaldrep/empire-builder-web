@@ -6,6 +6,9 @@
 import type { GameContent, MilepostId } from '../../engine/types.ts';
 import { drawMap } from './draw.ts';
 import type { Camera, MapScene } from './draw.ts';
+import { FLASH_MS } from './draw-events.ts';
+import type { EventFlash } from './draw-events.ts';
+import type { EventArea } from './event-area.ts';
 import { mapModel, nearestMilepost, S } from './geometry.ts';
 import type { MapModel } from './geometry.ts';
 
@@ -23,6 +26,17 @@ export interface WorldPoint {
   wy: number;
   /** World units per CSS pixel at tap time (for radius scaling). */
   perPx: number;
+}
+
+export interface FitOptions {
+  /** Extra CSS px kept clear at the top (e.g. an overlay chip row). */
+  padTop?: number;
+  /** Closest zoom, as CSS px between mileposts (default 26: a single city is not over-zoomed). */
+  maxSpacing?: number;
+  /** Margin around the box, in mileposts (default 1.5). */
+  margin?: number;
+  /** Animation length in ms (0 = jump). Default 380. */
+  ms?: number;
 }
 
 interface Pt {
@@ -63,6 +77,8 @@ export class MapCanvas {
   private pinch: { dist: number; mid: Pt; cam: Camera } | null = null;
   private lastMove: { x: number; y: number; t: number; vx: number; vy: number } | null = null;
   private lastTap: { x: number; y: number; t: number } | null = null;
+  private flashes: EventFlash[] = [];
+  private insetTop = 0;
 
   constructor(content: GameContent) {
     this.content = content;
@@ -120,18 +136,80 @@ export class MapCanvas {
     return Math.hypot(p.x - this.cssW / 2, p.y - this.cssH / 2.4) <= px;
   }
 
+  /**
+   * Animate so the bounding box of `ids` fills the visible map area (the map
+   * element already ends above the bottom sheet), with padding as in fit().
+   */
+  fitTo(ids: readonly MilepostId[], opts: FitOptions = {}): void {
+    if (!ids.length || this.cssW <= 0 || this.cssH <= 0) return;
+    const m = this.model;
+    const margin = (opts.margin ?? 1.5) * S;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const id of ids) {
+      x0 = Math.min(x0, m.xs[id]);
+      x1 = Math.max(x1, m.xs[id]);
+      y0 = Math.min(y0, m.ys[id]);
+      y1 = Math.max(y1, m.ys[id]);
+    }
+    x0 -= margin;
+    y0 -= margin;
+    x1 += margin;
+    y1 += margin;
+    const top = FIT_PAD.top + Math.max(this.insetTop, opts.padTop ?? 0);
+    const w = Math.max(40, this.cssW - FIT_PAD.left - FIT_PAD.right);
+    const hgt = Math.max(40, this.cssH - top - FIT_PAD.bottom);
+    const cap = Math.min(this.maxScale, (opts.maxSpacing ?? 26) / S);
+    const scale = Math.max(this.minScale, Math.min(cap, w / (x1 - x0), hgt / (y1 - y0)));
+    const to = {
+      scale,
+      tx: FIT_PAD.left + w / 2 - ((x0 + x1) / 2) * scale,
+      ty: top + hgt / 2 - ((y0 + y1) / 2) * scale,
+    };
+    this.autoFit = false;
+    const ms = opts.ms ?? 380;
+    if (ms > 0) this.animateTo(to, ms);
+    else {
+      this.anim = null;
+      this.cam = to;
+      this.redraw();
+    }
+  }
+
+  /**
+   * CSS px at the top of the map covered by an overlay (the event chip row);
+   * fit() and fitTo() keep it clear. Re-fits if the whole map is being shown.
+   */
+  setInsetTop(px: number): void {
+    if (Math.abs(px - this.insetTop) < 1) return;
+    this.insetTop = px;
+    if (this.fitted && this.autoFit && !this.anim) this.fit(true);
+  }
+
+  /** Short pulse over an event area (static emphasis when reduced motion is preferred). */
+  flash(area: EventArea, delayMs = 0): void {
+    const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const now = performance.now();
+    this.flashes = this.flashes.filter((f) => f.area.cardId !== area.cardId && now - f.start < FLASH_MS);
+    this.flashes.push({ area, start: now + delayMs, reduced });
+    this.redraw();
+  }
+
   /** Whole map in view (inside the padded visible area). `animate` eases the camera there. */
   fit(animate = false): void {
     const m = this.model;
+    const top = FIT_PAD.top + this.insetTop;
     const w = this.cssW - FIT_PAD.left - FIT_PAD.right;
-    const hgt = this.cssH - FIT_PAD.top - FIT_PAD.bottom;
+    const hgt = this.cssH - top - FIT_PAD.bottom;
     const s = Math.min(w / m.width, hgt / m.height);
     this.minScale = Math.min(s * 0.9, this.maxScale);
     const scale = Math.max(this.minScale, s);
     const to = {
       scale,
       tx: FIT_PAD.left + (w - m.width * scale) / 2,
-      ty: FIT_PAD.top + (hgt - m.height * scale) / 2,
+      ty: top + (hgt - m.height * scale) / 2,
     };
     this.autoFit = true;
     if (animate) {
@@ -197,9 +275,13 @@ export class MapCanvas {
       if (Math.hypot(i.vx, i.vy) < 0.02) this.inertia = null;
       else again = true;
     }
+    if (this.flashes.length) this.flashes = this.flashes.filter((f) => now - f.start < FLASH_MS);
     if (this.scene && this.cssW > 0 && this.cssH > 0) {
-      if (drawMap(this.ctx, this.content, this.model, this.scene, cam, this.cssW, this.cssH, this.dpr, now)) again = true;
+      const scene = this.flashes.length ? { ...this.scene, flashes: this.flashes } : this.scene;
+      if (drawMap(this.ctx, this.content, this.model, scene, cam, this.cssW, this.cssH, this.dpr, now)) again = true;
     }
+    // a delayed pulse (waiting for the camera) still needs frames
+    if (this.flashes.length) again = true;
     if (again) this.raf = requestAnimationFrame(this.frame);
   };
 
@@ -218,14 +300,17 @@ export class MapCanvas {
     if (!this.fitted || (this.autoFit && !this.anim)) {
       this.fitted = true;
       this.fit();
-      return;
+    } else {
+      this.cam.tx += (this.cssW - prevW) / 2;
+      this.cam.ty += (this.cssH - prevH) / 2;
+      const s = Math.min((this.cssW - 24) / this.model.width, (this.cssH - 24) / this.model.height);
+      this.minScale = Math.min(s * 0.9, this.maxScale);
+      this.clamp();
     }
-    this.cam.tx += (this.cssW - prevW) / 2;
-    this.cam.ty += (this.cssH - prevH) / 2;
-    const s = Math.min((this.cssW - 24) / this.model.width, (this.cssH - 24) / this.model.height);
-    this.minScale = Math.min(s * 0.9, this.maxScale);
-    this.clamp();
-    this.redraw();
+    // Resizing cleared the canvas: repaint now (ResizeObserver runs after this frame's rAF
+    // callbacks), so collapsing the sheet never shows a blank frame.
+    cancelAnimationFrame(this.raf);
+    this.frame(performance.now());
   }
 
   private local(e: PointerEvent | WheelEvent): Pt {

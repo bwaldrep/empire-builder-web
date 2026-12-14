@@ -6,12 +6,15 @@
 import type { AtlasEntry, EventCard, GameContent } from '../../engine/types.ts';
 import { h } from '../dom.ts';
 import type { Child } from '../dom.ts';
+import { effectHasArea } from '../map/event-area.ts';
 import { entryMilepost, entryOf, groupOf, KIND_LABEL } from './atlas-data.ts';
 import { openModal } from './modal.ts';
 
 export interface CardOptions {
   /** Shown as a "Show on map" button when the entry has a map position. */
   onShowOnMap?: (id: string) => void;
+  /** Event cards: "Show on map" (close the card, fit the map to the affected area and pulse it). */
+  onShowEvent?: (ev: EventCard) => void;
   onClose?: () => void;
 }
 
@@ -90,6 +93,7 @@ function openSheet(content: GameContent, first: View, opts: CardOptions): void {
 
   const eventView = (v: Extract<View, { type: 'event' }>): Child[] => {
     const real = v.learning ? entryOf(content, v.ev.realWorld) : undefined;
+    const show = opts.onShowEvent && effectHasArea(v.ev.effect) ? opts.onShowEvent : null;
     return [
       head(v.by ? `Event · drawn by ${v.by}` : 'Event', '✦'),
       h('h2', { class: 'atlas-title', tabindex: '-1', 'data-autofocus': true }, v.ev.name),
@@ -101,7 +105,19 @@ function openSheet(content: GameContent, first: View, opts: CardOptions): void {
       h(
         'div',
         { class: 'atlas-foot row-2' },
-        real && h('button', { class: 'btn', onclick: () => go({ type: 'entry', id: real.id }) }, `Learn more: ${real.title}`),
+        real && h('button', { class: `btn${show ? ' span-2' : ''}`, onclick: () => go({ type: 'entry', id: real.id }) }, `Learn more: ${real.title}`),
+        show &&
+          h(
+            'button',
+            {
+              class: 'btn',
+              onclick: () => {
+                modal.close();
+                show(v.ev);
+              },
+            },
+            'Show on map',
+          ),
         h('button', { class: 'btn btn-primary', onclick: () => modal.close() }, 'Got it'),
       ),
     ];

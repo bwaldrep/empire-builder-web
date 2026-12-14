@@ -1511,3 +1511,78 @@ code {
 .demand-or::before {
   content: '';
 }
+.atlas-foot .span-2 {
+  grid-column: 1 / -1;
+}
+
+/* events in force: chip row over the top of the map */
+.event-chips {
+  position: absolute;
+  top: 6px;
+  left: calc(6px + var(--safe-l));
+  right: calc(6px + var(--safe-r));
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  pointer-events: none;
+  z-index: 1;
+  touch-action: pan-x;
+}
+.event-chips::-webkit-scrollbar {
+  display: none;
+}
+.event-chips:empty {
+  display: none;
+}
+.event-chips > * {
+  flex-shrink: 0;
+}
+.event-chip {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 4px 10px 4px 8px;
+  border-radius: 99px;
+  border: 2px solid var(--line);
+  background: rgba(20, 28, 31, 0.9);
+  color: var(--chalk);
+  font-size: 0.8rem;
+  font-weight: 650;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  -webkit-touch-callout: none;
+}
+.event-chip-icon {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+.event-chip-until {
+  font-weight: 500;
+  font-size: 0.72rem;
+  color: var(--chalk-dim);
+}
+.event-chip-until::before {
+  content: '· ';
+}
+.event-flood {
+  border-color: #ff8a3d;
+}
+.event-blizzard {
+  border-color: #e8f2ff;
+}
+.event-gale {
+  border-color: #96d7ff;
+}
+.event-strike {
+  border-color: #ee6f3a;
+}
+.event-derailment {
+  border-color: #ffd166;
+}
+/* keep toasts clear of the event chips */
+body:has(.event-chips:not(:empty)) .toasts {
+  top: calc(104px + var(--safe-t));
+}
