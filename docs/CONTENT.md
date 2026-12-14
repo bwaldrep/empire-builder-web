@@ -6,6 +6,7 @@ They are listed in `src/content/registry.ts`:
 | Id | Name | Folder | Notes |
 |---|---|---|---|
 | `south-america` | South America | `src/content/south-america/` | **default**; real geography, educational atlas data |
+| `north-america` | North America | `src/content/north-america/` | real geography (Alaska to Panama), educational atlas data |
 | `meridia` | Meridia | `src/content/` (top level) | invented continent |
 
 `GameState.contentId` stores the pack id (`content.map.id`); the UI resolves it with
@@ -13,7 +14,7 @@ They are listed in `src/content/registry.ts`:
 remembered in settings). `content.test.ts` validates **every** registered pack; a new pack
 only needs to be added to `contentPacks`.
 
-Both packs share `config.ts` (rules) and the payout formula in `gen/contracts.ts`.
+All packs share `config.ts` (rules) and the payout formula in `gen/contracts.ts`.
 Terrain characters: `.` plain, `h` hills, `P` peaks, `j` jungle (build cost 3,
 movement unaffected), space = sea.
 
@@ -187,6 +188,224 @@ one (a generic derailment) carry a `realWorld` atlas id.
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ F P P v . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P h . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+```
+
+# North America
+
+Same principle as South America: real geography, real city names and real regional
+products are facts; the lattice, which cities are on the board, the goods list, payouts
+and event cards are designed for this project. Nothing is taken from any published
+North America rail game: the city selection follows the criteria below (population and
+economic weight plus spatial spread), goods come from real regional economies, payouts
+come from the shared formula, and events from real phenomena.
+
+## Files (`src/content/north-america/`)
+
+| File | What | How it is made |
+|---|---|---|
+| `gen/design.ts` | lon/lat design data: projection, coastline, islands, lake holes, ranges, hills, passes, jungle, rivers and lakes, country borders, cities, ferries, region seeds, feature labels | hand-written |
+| `gen/build.ts` | rasteriser (adapted from South America): design → terrain grid, water crossings, ferries, countries, regions | code |
+| `gen/generate.ts` | writes `map.ts` and `contracts.ts`; `--preview` prints the ASCII grids and stats | `node src/content/north-america/gen/generate.ts` |
+| `map.ts` | `MapDef` with countries, `countryGrid`, features | **generated** |
+| `contracts.ts` | 120 contract cards, ids 1–120 (seed `0x6e616d65`) | **generated** (shared `gen/contracts.ts` formula) |
+| `goods.ts` | 27 goods | hand-written |
+| `events.ts` | 30 event cards, ids 1001–1030; 29 carry a `realWorld` atlas id | hand-written |
+| `atlas.ts` | 174 atlas entries (10 countries, 72 cities, 27 goods, 15 rivers and lakes, 23 features, 27 event phenomena) | hand-written |
+| `index.ts` | `export const northAmerica: GameContent` | |
+| `smoke.test.ts` | random legal actions on this map (3 seeds) | test |
+
+Generator invariants are the same as South America. Current snap notes: Chicago 1.7 and
+Victoria 1.9 units from their projected positions. Facts and lower-confidence claims are in
+`docs/FACTS.md` (North America pack).
+
+## Projection and lattice
+
+58 columns × 73 rows, odd rows offset half a step. **Albers equal-area conic** with standard
+parallels 20°N and 60°N, origin 40°N 100°W (keeps Alaska, Canada and Central America at
+true relative size, and the 49th parallel curves as it does on a classroom map). One
+column is ≈128 km, one row ≈111 km. The coastline is warped with low-amplitude noise like
+the South America board. Simplifications: Vancouver Island moved ~1° west (with the BC
+coast behind it) so the island and its ferry survive at this resolution; James Bay, the
+Florida peninsula and the Central American isthmus slightly widened. 1,395 land mileposts.
+Covers Canada (mainland, Vancouver Island, Newfoundland; not the Arctic archipelago), the
+United States including Alaska (no Hawaii), Mexico and Central America to Panama.
+
+## Geography
+
+- **Rockies** — a peak spine from northern BC to New Mexico, interrupted by the Wyoming
+  Basin (hills only, the Union Pacific route). **Passes** that lower the crest to hills:
+  Yellowhead, Kicking Horse, Rogers (Selkirks), Crowsnest, Marias, Stevens (Cascades),
+  Columbia Gorge, Donner (Sierra Nevada), Tehachapi, Cajon, Raton, plus Atigun (Brooks
+  Range), White Pass (Coast Mtns), Broad Pass (Alaska Range), Cumbres de Maltrata (Mexico)
+  and the Tennessee valley gap in the Appalachians.
+- Other peaks: Coast Mountains, St Elias/Wrangell, Alaska Range, Brooks, Mackenzie Mtns,
+  Columbia Mtns, Wasatch/Uinta, Cascades, Sierra Nevada, Transverse Ranges, Sierra Madre
+  Occidental. **Hills**: Pacific Coast Ranges, Sierra Madre Oriental and del Sur, the
+  Volcanic Belt (with peak massifs), the Central American highlands, Appalachians, rugged
+  parts of the Canadian Shield (Laurentians, Labrador, north shore of Superior), Ozarks,
+  Black Hills, Adirondacks, Basin and Range, Colorado Plateau, Mexican Plateau, Baja sierras.
+- **Jungle** — Yucatán/Petén, the Caribbean lowlands of Central America, the Darién.
+- **Rivers** (+2): Mississippi, Missouri, Ohio, Red River of the North, St. Lawrence,
+  Columbia, Colorado, Rio Grande/Río Bravo, Mackenzie, Yukon. **Lakes** (+3): Erie,
+  Ontario, Winnipeg, Great Salt Lake, Nicaragua. Lakes **Superior, Michigan, Huron, Great
+  Slave and Great Bear** are holes in the land: track goes around them, as real railways do.
+- **Islands** — Vancouver Island (Victoria) and Newfoundland (Corner Brook, St. John’s), ferry only.
+
+### Ferries
+| Id | Name | Cost | Links |
+|---|---|---|---|
+| `tsawwassen` | Strait of Georgia | 6 | Vancouver ↔ Victoria |
+| `insidepassage` | Inside Passage | 12 | northern Vancouver Island (Port Hardy) ↔ Prince Rupert |
+| `alaskamarine` | Alaska Marine Highway | 12 | Prince Rupert ↔ Haines |
+| `cabotstrait` | Cabot Strait | 8 | North Sydney (Cape Breton) ↔ Port aux Basques (Newfoundland) |
+| `gulfofmaine` | Gulf of Maine | 8 | Bar Harbor ↔ Yarmouth |
+| `bajasur` | Gulf of California (south) | 10 | La Paz ↔ Mazatlán |
+| `topolobampo` | Gulf of California (north) | 8 | La Paz ↔ Topolobampo |
+
+All are real ferry routes (current or recent).
+
+### Countries
+Canada `C`, United States `U` (incl. Alaska), Mexico `M`, Guatemala `G`, Belize `B`,
+El Salvador `S`, Honduras `H`, Nicaragua `N`, Costa Rica `R`, Panama `P`. Borders follow
+the lines administered in practice; the Guatemala–Belize claim is mentioned neutrally in
+Guatemala's atlas entry only.
+
+### Regions (event targets)
+`A` Alaska & the North · `W` Pacific Coast · `R` Rockies & Desert Southwest ·
+`P` Great Plains & Prairies · `L` Great Lakes & Midwest · `E` Northeast & Atlantic Canada ·
+`S` South & Gulf Coast · `M` Mexico & Central America. Nearest-seed regions.
+
+### Capitals (major cities) — selection criteria
+1. Each is one of the continent's largest metropolitan areas **and** a historic rail or
+   port hub. 2. Together they must be spread so no corner of the playable core is empty and
+   no two are within easy reach of each other. 3. Each country-sized block gets at least one.
+
+| Capital | Why |
+|---|---|
+| Mexico City | largest metro in North America; anchors the south |
+| Los Angeles | second-largest US metro; south-west corner, ports |
+| Seattle | north-west corner (Pacific Northwest + gateway to BC/Alaska); San Francisco and Vancouver are towns nearby |
+| Chicago | the continent's rail crossroads |
+| Montreal | Canada's #2 metro, CN headquarters, historic CPR hub. **Toronto** (#1) was tried first but its 7-milepost cluster cannot fit between Lakes Huron, Erie and Ontario at this resolution, and Montreal gives better spread from Chicago and New York |
+| New York | largest US metro; Atlantic corner |
+| Dallas–Fort Worth | largest metro of Texas, BNSF HQ; covers the southern plains |
+| Atlanta | south-east hub (founded as a railway terminus); Houston/Miami are towns |
+
+Linking 7 of 8 gives a real choice: skip Mexico City (far south over the mountains),
+Seattle or Los Angeles (across the Rockies).
+
+**Towns (16)** — the next tier of large metros, chosen for spread: Vancouver, Calgary,
+Toronto, San Francisco, Denver, Phoenix, Minneapolis, Detroit, Washington, Houston,
+New Orleans, Miami, Monterrey, Guadalajara, Guatemala City, Panama City.
+
+**Villages (48)** — chosen because they supply a real good (mines, ports, farm centres)
+or fill an otherwise empty area: Alaska (Anchorage, Fairbanks, Prudhoe Bay) because the
+north needs destinations for salmon, oil and gold; Yukon/NWT (Dawson City, Yellowknife);
+Central America (Belize City, San Pedro Sula, Managua, San José, Tapachula) for coffee and
+bananas; plus provincial/state centres such as Regina, Winnipeg, Halifax, St. John’s,
+Salt Lake City, Omaha, Memphis, Pittsburgh, Mérida.
+
+## Goods (27)
+Supply 3: avocados, maple syrup, tequila, lobster, potash, nickel, silver, gold, aircraft parts.
+Supply 4: wheat, corn, soybeans, cattle, cotton, oranges, apples, coffee, bananas, wine,
+salmon, lumber, crude oil, coal, iron ore, steel, copper, automobiles. Each is supplied by
+1–4 cities that really produce or ship it (e.g. potash from Saskatoon and Regina; nickel
+from Thompson and Sudbury; tequila and avocados from Guadalajara; silver from Zacatecas).
+Capitals supply at most one good (Seattle and Montreal aircraft parts, Chicago steel,
+Dallas–Fort Worth cattle).
+
+## Contracts
+120 cards from the shared formula (bands 8–20 / 18–35 / 30–60; min 8, median 26, max 60).
+Every region and good is demanded.
+
+## Events (30)
+Strikes (coastal port strike, continent-wide rail strike, Winnipeg 1919 general strike on the
+Prairies, Mexican rail blockade, two wildfire evacuations mapped to the strike effect:
+"no pickups or deliveries" fits an evacuated area), 8 floods (Mississippi, Missouri, Ohio,
+Red River, St. Lawrence, Lake Ontario, Yukon ice jam, Columbia), 5 blizzard-type
+(lake-effect snow, Plains blizzard, mountain avalanches, Arctic cold, Popocatépetl ash),
+5 gales (Gulf, Atlantic and Caribbean hurricanes, Pacific atmospheric river, Bering Sea storm),
+5 derailments (Pacific and Mexico City earthquakes, polar vortex, tornadoes, plus one
+generic Northeast Corridor card without a `realWorld` link) and 1 tax (tariff dispute).
+Strikes cite only real historical examples with dates in the atlas.
+
+## Map preview
+Same legend as South America (lake holes show as `~`). Regenerate with `--preview`.
+
+```
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ h h h . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ h P h . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ h P P h h ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ . . . h P h h v ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ . ~ . . . h h h P P ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ . . . . . . . h h h h h ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ . . . . h h h h . . . . . . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ . . h h P P h v . . . . . . . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ . h P P P h P P h . h h . . . . . . . ~ ~ ~ ~ ~ ~ ~ . ~ ~ . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ . h h v h h P P v h P h h . . ~ ~ . . . . . ~ ~ . . . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ . . ~ . . h P h h h h P P h . ~ ~ ~ . . . . . . . . . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P P h h h P P h . ~ . . . . . . . . . . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P P h h h P P h . . . . . . . . . . . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P P h . h h h . . . . v . . . . . . . . . ~ ~ ~ ~ ~ . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P F h . h P h . . . ~ ~ . . . . . . . . ~ ~ ~ ~ ~ . . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P P h . h h . . . ~ ~ . . . . . . . . ~ ~ ~ ~ ~ ~ ~ . . . . ~ h h ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P P . h P h . . . . . . . . . . . . ~ ~ ~ ~ ~ ~ ~ . . . . . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P h h h h h . . . . . . . . . . . . ~ ~ ~ ~ ~ ~ ~ . . . . . . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P h h P h h . . . . . . . . . . . v ~ ~ ~ ~ ~ ~ ~ . . . . . h h h h . . ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P P h h P h . . . . . . . . . . . . . ~ ~ ~ ~ ~ ~ ~ . . . . h h h h h . . ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P v h P P h . . . v . . . . . . . . . . ~ ~ ~ ~ ~ . . . . . h h h h . . ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P h h P P h . . . . . . . . . v . . . . . . . ~ ~ . . . . . h h h . . ~ . . ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P h h P h h . . . . . . . . . . . . . . . . ~ ~ . . . . . . . . . ~ ~ v . . v ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P h h h h h h . . . . . . . . . . . . . . . . ~ ~ . . . . . . v ~ ~ ~ ~ F . ~ . ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ F ~ ~ h h h h h h . . . . . . . . . . . . . . . . ~ . . . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . v ~ T . v h P T . . v . . . . . . . . . . . . . . . . . . . . h h ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P h P h h h . . . v . . . . . . . . . . . . . . . . . v h h h ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . . h h h h h . . . . . . v . . . h h h . . . . h h h h h h h . F ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h . @ . h P h h . . . . . . . . . . h ~ ~ ~ h . . . h h . . h h F v ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P . . . h P P h . . . . . . . . . . ~ ~ ~ ~ . v . . . . @ . F ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ v h h . . h P h h . . . . . . . . v ~ ~ ~ ~ ~ ~ ~ . . . . . h ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P h . . h h P h . . . . . . . . . . . . ~ ~ ~ ~ ~ . . h h h ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P h . . . h P P h . . . . . . . . T . . ~ ~ ~ ~ ~ T . h h h v ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P P h . . . h P h h v h . . . . . . . . . ~ ~ . ~ . . . . . h . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P h . . . . h P h . . . . . . . . . . . ~ ~ . T . . . . @ . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h h h h h h . h h h h . . . . . . . . . . . ~ ~ . . . v h . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P h h v P h P h h h h h . . . v . v . . . . . . . . h h h . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h h h h h h h v h h h P T . . . . . . . . . @ . . . . h h T . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ T P P h h h . . . h h P h . . . . . . . . . . . . . v h h . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P P h h . h h h P P h . . . . . . . . . . . . . h h h . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ v P h . h h h h h P h h . . . v . . h . . . . . h h h . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h h . . . h h h h h P h . . . . . h h h h . . h h h h . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . @ . . h h . h h h h . . . . . . . . v . h . . h . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . . . . . . . h h h . . . . . h h . . . h . @ . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . . . T h h . . . . v . . . . . . . . h h . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h . . . . . . . . . . . . @ . . . . . h h . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h ~ . . h h . . . . . . . . . . . . . . . . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h ~ . h P h . . . . . . . . . . . . . ~ ~ . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . ~ . h P h . . . . . . . T . . . T ~ ~ ~ ~ ~ . v ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . . ~ v P P v . . . . . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . ~ . h P h h . . . . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . ~ . h P h . h h . . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ T ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . ~ F h P h . h h h . . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ v ~ ~ h P h h h T h . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h P h . h h . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ v P h . h h . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h h v h h h ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P h h h h h ~ ~ ~ ~ ~ ~ v . ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h T h h . . h ~ ~ ~ ~ ~ . . j ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h h . @ . P ~ ~ ~ ~ . j j ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h h . . P v . ~ j v j j ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h h h h h h j h j j v ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h h h h h v h h h v j j j ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ P P T h h h h j j ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h h h h h h h ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . v h j ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h h h ~ ~ ~ . . ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h v P h h T j j ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ h h h h ~ ~ ~ ~ ~ ~ ~ ~ ~
+ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 ```
 
 # Meridia

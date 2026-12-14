@@ -8,7 +8,7 @@ without code changes.
 
 ## 1. Components (digital)
 - **Map**: a triangular lattice of *mileposts* (dots) on a continent chosen at
-  New Game: **South America** (default, real geography) or the fictional
+  New Game: **South America** (default, real geography), **North America** (real geography) or the fictional
   **Meridia**. Each milepost has a terrain type. Track is built along the edges
   between adjacent mileposts (6 neighbours).
 - **Cities**: *Capitals* (major, 7-milepost cluster), *Towns* (medium), *Villages* (small).
