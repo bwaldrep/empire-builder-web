@@ -21,13 +21,14 @@ memory: Britannica, Eurostat and national statistics offices, UNESCO World Herit
 List, FAO, USGS and company or operator sites. **None were re-fetched online in this
 pass.** Everything should be treated as "(K)" in the sense of `docs/FACTS.md`. The
 population figures and the "largest/most" rankings below are the first things to
-spot-check when a reviewer has network access.
+spot-check when a reviewer has network access. An online review on 2026-12-14 did
+this spot-check; its corrections are listed under "Online review (2026-12-14)" below.
 
 ## Policy items requested in the brief
 
 | Topic | How it is handled | Where |
 |---|---|---|
-| Crimea | Drawn as part of Ukraine. Text: "Crimea is internationally recognised as part of Ukraine; Russia has occupied it and claims it since 2014." | `country:ua`, `gen/design.ts` country polygons |
+| Crimea | Drawn as part of Ukraine. Text: "Crimea is internationally recognised as part of Ukraine; Russia has occupied and claimed it since 2014." | `country:ua`, `gen/design.ts` country polygons |
 | Kosovo | Its own country (`xk`). Text: declared independence from Serbia in 2008; recognised by many, but not all, states; Serbia does not recognise it. | `country:xk`, `country:rs` |
 | Transnistria | Part of Moldova. Text: outside the Moldovan government's control since the early 1990s; internationally recognised as part of Moldova. | `country:md` |
 | Kaliningrad | Russian exclave, drawn as Russia. | `country:ru`, `city:kaliningrad` |
@@ -99,6 +100,60 @@ round shares or easily outdated.
 | `city:oulu` | "pulp and paper mill" | "pulp and board mill" |
 | `good:wine` | Moldova "one of the most wine-dependent economies in Europe" | "Wine is one of Moldova's main exports." |
 
+## Online review (2026-12-14)
+
+A reviewer with network access re-checked the populations, the flagged claims above
+and the main superlatives against web sources. Sections A and B below have been
+updated to match. Ids, kinds, coordinates and event mechanics were not touched.
+
+### Corrections
+
+| Entry | Old | New | Source |
+|---|---|---|---|
+| `country:de` stat | about 84 million (2024) | about 83.6 million (end of 2024) | Destatis, 2022-census basis: 83,577,140 on 31 Dec 2024 |
+| `country:es` stat | about 48 million (2024) | about 49 million (1 January 2025) | INE annual census: 49,128,297 on 1 Jan 2025 (48.6 million a year earlier, so "48" was low) |
+| `country:pl` stat | about 37 million (2024) | about 37.5 million (end of 2024) | GUS: 37.49 million on 31 Dec 2024 |
+| `country:pt` stat | about 10.6 million (2024) | about 10.7 million (end of 2024) | INE Portugal, June 2025: 10,749,635 on 31 Dec 2024. INE revised the 2021–2024 series in June 2026; the revised figure was not checked. |
+| `country:it` | "…than any other country (2024)" | "(2025)" | Italy 61 sites after the 2025 session (Domus de Janas), China 60: Italian foreign ministry, Guinness World Records. The 2026 session (25 new sites) was not checked country by country. |
+| `country:fr` | "Guiana" | "French Guiana" | Name precision |
+| `country:ru` | Kaliningrad "separated from the rest of Russia by Lithuania and Belarus" | "between Poland and Lithuania, with no land border with the rest of Russia" | It borders only Poland and Lithuania. Land routes to Russia run through Lithuania and then either Belarus or Latvia, so the old list was incomplete. |
+| `feature:bosporus` | "Three suspension bridges and two tunnels" | "Three bridges and two tunnels" | The third (Yavuz Sultan Selim) bridge is a hybrid cable-stayed/suspension bridge (KGM, Wikipedia). |
+| `good:potatoes` | "Germany, Poland, Belarus and the Netherlands are among Europe’s largest growers." | "Germany, France and the Netherlands are the EU’s largest growers; Ukraine and Russia grow even more." | Eurostat 2023: Germany 24.0%, France 17.9%, Netherlands 13.4% of the EU harvest. The old line left out France and the two largest European producers. The Ukraine/Russia ranking is from FAOSTAT and was not re-fetched (K). |
+| `event:etna` summary | "Europe’s highest and most active volcano" | "Europe’s highest active volcano and one of the most active in the world" | Standard wording. "Most active" was not supportable (Stromboli erupts almost continuously). |
+| `event:etna` detail + stat | about 3,300 m | about 3,350 m (varies) | INGV surveys as reported: South-East Crater 3,357 m (2021); Voragine rim about 3,369 m (2024) |
+| `event:alpine-landslides` | Fréjus line closed "for a long period" | "until March 2025" | SNCF: Paris–Milan line through the Maurienne reopened 31 March 2025, about 19 months after the 27 August 2023 rockfall |
+
+### Softenings and wording
+
+| Entry | Old | New | Why |
+|---|---|---|---|
+| `city:hamburg` | "about 100 km from the North Sea" | "more than 100 km from the North Sea" | Published figures range from about 100 to 145 km, depending on the reference point (Wikipedia 110 km; Port of Hamburg 145 km from the estuary). |
+| `country:ua` | "Russia has occupied it and claims it since 2014" | "Russia has occupied and claimed it since 2014" | Grammar only. Matches `docs/CONTENT-europe.md`; the meaning and neutrality are unchanged. |
+
+No entries were removed.
+
+### Checked online and left unchanged
+
+- `country:sk` most cars per person: still true. 182 vehicles per 1,000 people in 2024 (about 993,000 cars), per the Slovak Spectator; Statista gives 184 for 2022, with Czechia second at 115.
+- `country:es` longest high-speed network in Europe: about 3,970 km in 2025 (Wikipedia). Eurostat's narrower definition gives 3,190 km, still ahead of France at 2,748 km.
+- `city:moscow` largest city wholly in Europe: about 13.1 million people on 1 Jan 2024. Istanbul is larger but lies on two continents.
+- `city:seville` Spain’s only river port for sea-going ships: the Port of Seville, MedCruise and Wikipedia describe it as Spain's only inland maritime or commercial river port.
+- `good:sunflower` over half of world sunflower oil: in USDA 2023/24 figures, Ukraine (about 6.0 Mt) and Russia (about 6.7–6.8 Mt) make up about 58% of 22.0 Mt.
+- `country:by` about 9.2 million: Belstat 9,155,978 on 1 Jan 2024.
+- `country:at` / `city:vienna` Semmering: built 1848–1854 and a UNESCO site since 1998. It is widely called Europe's first mountain railway, though the exact "first" wording varies by source.
+- `event:port-strike`: Felixstowe strike of 21–29 August 2022, eight days.
+- `event:cold-wave-2012` "several hundred" deaths: more than 650 by mid-February (AP); about 820–900 in compiled totals.
+- `country:de` the Ruhr and its last hard-coal mine closing in 2018.
+
+### Still unverified (author's memory, "K")
+
+- The other population figures in section A. They agree with the reviewer's recollection of Eurostat and national-office numbers but were not fetched one by one.
+- River and lake figures, peak heights, and the Channel Tunnel, Great Belt and Øresund lengths.
+- Share claims for wine, cork, salmon and amber; Czechia's beer consumption; the Netherlands' flower exports; Spain's olive oil; Sweden's iron ore; Finland's forest share.
+- `city:kryvyirih`: a figure of about 126 km is often quoted, but no reliable source was found, so the text keeps "tens of kilometres" (true either way).
+- `feature:kola` deepest hole; `city:bucharest`, `city:sofia` building rankings; `water:geneva`, `water:ebro`.
+- The 2026 World Heritage counts for Italy and China.
+
 ## Deliberate map simplifications (game geometry, not facts)
 
 - **Projection:** equidistant conic (n = 0.6, 50°N, 15°E) at 80 km per lattice unit. City
@@ -139,7 +194,7 @@ round shares or easily outdated.
 | Estonia (`country:ee`) | Population | about 1.4 million | 2024 |
 | Finland (`country:fi`) | Population | about 5.6 million | 2024 |
 | France (`country:fr`) | Population | about 68 million | 2024 |
-| Germany (`country:de`) | Population | about 84 million | 2024 |
+| Germany (`country:de`) | Population | about 83.6 million | end of 2024 |
 | Greece (`country:gr`) | Population | about 10.4 million | 2024 |
 | Hungary (`country:hu`) | Population | about 9.6 million | 2024 |
 | Ireland (`country:ie`) | Population | about 5.1 million | 2022 census |
@@ -152,14 +207,14 @@ round shares or easily outdated.
 | Netherlands (`country:nl`) | Population | about 17.9 million | 2024 |
 | North Macedonia (`country:mk`) | Population | about 1.8 million | 2021 census |
 | Norway (`country:no`) | Population | about 5.5 million | 2024 |
-| Poland (`country:pl`) | Population | about 37 million | 2024 |
-| Portugal (`country:pt`) | Population | about 10.6 million | 2024 |
+| Poland (`country:pl`) | Population | about 37.5 million | end of 2024 |
+| Portugal (`country:pt`) | Population | about 10.7 million | end of 2024 |
 | Romania (`country:ro`) | Population | about 19 million | 2021 census |
 | Russia (`country:ru`) | Area | about 17.1 million km² |  |
 | Serbia (`country:rs`) | Population | about 6.6 million | 2022 census, excluding Kosovo |
 | Slovakia (`country:sk`) | Population | about 5.4 million | 2024 |
 | Slovenia (`country:si`) | Population | about 2.1 million | 2024 |
-| Spain (`country:es`) | Population | about 48 million | 2024 |
+| Spain (`country:es`) | Population | about 49 million | 1 January 2025 |
 | Sweden (`country:se`) | Population | about 10.5 million | 2024 |
 | Switzerland (`country:ch`) | Population | about 9.0 million | 2024 |
 | Türkiye (`country:tr`) | Population | about 85 million | 2023 |
@@ -196,7 +251,7 @@ round shares or easily outdated.
 | Scandinavian Mountains (`feature:scandinavianmts`) | Highest peak | Galdhøpiggen, about 2,470 m |  |
 | Scottish Highlands (`feature:highlands`) | Highest peak | Ben Nevis, about 1,345 m |  |
 | The 1910 Paris flood (`event:seine-flood`) | Peak level, 1910 | about 8.6 m at Austerlitz |  |
-| Mount Etna (`event:etna`) | Height | about 3,300 m (varies) |  |
+| Mount Etna (`event:etna`) | Height | about 3,350 m (varies) |  |
 | The 2019 heatwave (`event:heatwave-2019`) | Paris record | about 42.6 °C | July 2019 |
 | The 1999 İzmit earthquake (`event:izmit-earthquake`) | Magnitude | 7.6 |  |
 
@@ -258,7 +313,7 @@ Every subtitle, summary or detail sentence that contains a figure, a year or a r
   - Its mild, wet climate keeps grass growing most of the year, supporting large dairy and beef herds.
   - The Great Famine of 1845–1852, caused by potato blight, killed about a million people and drove a million more to emigrate.
 - **Italy** (`country:it`)
-  - It has more UNESCO World Heritage Sites than any other country (2024).
+  - It has more UNESCO World Heritage Sites than any other country (2025).
 - **Kosovo** (`country:xk`)
   - A small landlocked country in the central Balkans.
   - Kosovo declared independence from Serbia in 2008. It is recognised by many, but not all, states; Serbia does not recognise it.
@@ -331,7 +386,7 @@ Every subtitle, summary or detail sentence that contains a figure, a year or a r
 - **Ukraine** (`country:ua`)
   - The largest country entirely within Europe, with vast plains of fertile black soil.
   - Its chernozem soils make it one of the world’s leading exporters of grain and sunflower oil.
-  - Crimea is internationally recognised as part of Ukraine; Russia has occupied it and claims it since 2014.
+  - Crimea is internationally recognised as part of Ukraine; Russia has occupied and claimed it since 2014.
 - **United Kingdom** (`country:uk`)
   - The Stockton and Darlington Railway (1825) and the Liverpool and Manchester Railway (1830) were pioneers of the steam railway.
   - It left the European Union in 2020.
@@ -375,7 +430,7 @@ Every subtitle, summary or detail sentence that contains a figure, a year or a r
   - The Dutch capital is famous for its 17th-century ring of canals, a UNESCO World Heritage Site.
   - The flower auction at Aalsmeer, south of the city, is one of the largest in the world.
 - **Hamburg** (`city:hamburg`)
-  - Germany’s second city is a great port on the Elbe, about 100 km from the North Sea.
+  - Germany’s second city is a great port on the Elbe, more than 100 km from the North Sea.
   - It was a leading member of the medieval Hanseatic League.
   - Lower Saxony, which surrounds it, is Germany’s biggest potato-growing state.
 - **Munich** (`city:munich`)
@@ -540,7 +595,7 @@ Every subtitle, summary or detail sentence that contains a figure, a year or a r
   - The sunflower came to Europe from North America in the 16th century.
 - **Potatoes** (`good:potatoes`)
   - The potato, brought from the Andes in the 16th century, became a staple food of northern Europe.
-  - Germany, Poland, Belarus and the Netherlands are among Europe’s largest growers.
+  - Germany, France and the Netherlands are the EU’s largest growers; Ukraine and Russia grow even more.
   - Potato blight caused the Irish Great Famine of 1845–1852.
 - **Apples** (`good:apples`)
   - Apples are the most widely grown fruit of temperate Europe.
@@ -733,8 +788,8 @@ Every subtitle, summary or detail sentence that contains a figure, a year or a r
 - **Alpine snow and avalanches** (`event:alpine-snow`)
   - In February 1999 a series of avalanches struck the Alps, including the deadly one at Galtür in Austria.
 - **Mount Etna** (`event:etna`)
-  - Mount Etna, above Catania, is Europe’s highest and most active volcano.
-  - It is about 3,300 m high, though its height changes with eruptions.
+  - Mount Etna, above Catania, is Europe’s highest active volcano and one of the most active in the world.
+  - It is about 3,350 m high, though its height changes with eruptions.
 - **Storm Filomena** (`event:filomena`)
   - Storm Filomena brought central Spain its heaviest snowfall in about 50 years in January 2021.
 - **Winter on the mountain railways** (`event:nordic-winter`)
@@ -772,7 +827,7 @@ Every subtitle, summary or detail sentence that contains a figure, a year or a r
   - In December 2010 freezing rain cut power to Moscow’s Domodedovo airport.
   - In February 2014 an ice storm wrecked forests and railways in Slovenia.
 - **Alpine landslides** (`event:alpine-landslides`)
-  - A landslide in the Maurienne valley in August 2023 closed the Fréjus rail line between France and Italy for a long period.
+  - A landslide in the Maurienne valley in August 2023 closed the Fréjus rail line between France and Italy until March 2025.
   - A large rockslide from Piz Cengalo struck the Swiss village of Bondo in 2017.
 - **Windfall taxes** (`event:windfall-tax`)
   - Governments sometimes tax unusually high profits with a temporary “windfall tax”.
