@@ -151,8 +151,9 @@ export const ISLANDS: Record<string, LL[]> = {
 };
 
 /**
- * Large lakes drawn as water inside the land (no mileposts). Erie and Ontario are
- * widened so they show at the lattice resolution.
+ * Large lakes drawn as water inside the land (no mileposts). Lakes Erie and
+ * Ontario are narrower than one milepost spacing, so they are lake crossings
+ * (WATER) instead, like Lake Winnipeg.
  */
 export const LAKE_HOLES: Record<string, LL[]> = {
   superior: [
@@ -168,8 +169,6 @@ export const LAKE_HOLES: Record<string, LL[]> = {
     [-81.4, 45.1], [-81.7, 44.3], [-82.3, 43.15], [-82.6, 43.6], [-83.6, 43.9], [-83.3, 44.6], [-83.4, 45.1],
     [-84.1, 45.6],
   ],
-  erie: [[-83.4, 41.6], [-82.6, 41.3], [-81.5, 41.35], [-80.0, 41.95], [-78.9, 42.7], [-79.6, 42.95], [-80.6, 42.75], [-81.8, 42.6], [-82.9, 42.1]],
-  ontario: [[-79.85, 43.15], [-78.6, 43.15], [-77.4, 43.15], [-76.2, 43.4], [-76.2, 44.15], [-77.2, 44.05], [-78.5, 43.95], [-79.6, 43.65]],
   greatslave: [[-117.0, 61.1], [-115.0, 60.8], [-113.0, 61.0], [-110.8, 62.3], [-112.6, 62.7], [-114.4, 62.4], [-116.4, 61.6]],
   greatbear: [[-125.0, 65.1], [-122.4, 64.8], [-119.8, 65.4], [-118.6, 66.2], [-120.6, 67.0], [-123.6, 66.6], [-125.0, 65.9]],
 };
@@ -376,6 +375,8 @@ export const WATER: WaterDesign[] = [
       [-152.0, 65.17], [-156.9, 64.74], [-158.6, 63.2], [-159.8, 62.2], [-161.9, 61.9], [-163.7, 62.1], [-164.8, 62.6],
     ],
   },
+  { id: 'erie', name: 'Lake Erie', kind: 'lake', line: [[-83.4, 41.75], [-82.4, 41.65], [-81.2, 41.85], [-80.0, 42.3], [-78.95, 42.8]] },
+  { id: 'ontario', name: 'Lake Ontario', kind: 'lake', line: [[-79.8, 43.3], [-78.6, 43.5], [-77.4, 43.5], [-76.3, 43.8]] },
   { id: 'winnipeg', name: 'Lake Winnipeg', kind: 'lake', line: [[-96.85, 50.5], [-97.3, 51.6], [-98.4, 52.8], [-98.0, 53.8]] },
   { id: 'greatsaltlake', name: 'Great Salt Lake', kind: 'lake', line: [[-112.1, 40.75], [-112.5, 41.2], [-112.8, 41.6]] },
   { id: 'nicaragua', name: 'Lake Nicaragua', kind: 'lake', line: [[-85.8, 11.0], [-85.5, 11.6], [-85.0, 12.1]] },
