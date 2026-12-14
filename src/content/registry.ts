@@ -4,6 +4,7 @@
  * content through here instead of importing a pack directly.
  */
 import type { GameContent } from '../engine/types.ts';
+import { europe } from './europe/index.ts';
 import { meridia } from './index.ts';
 import { northAmerica } from './north-america/index.ts';
 import { southAmerica } from './south-america/index.ts';
@@ -17,6 +18,7 @@ export interface ContentPackInfo {
 export const contentPacks: Record<string, GameContent> = {
   [southAmerica.map.id]: southAmerica,
   [northAmerica.map.id]: northAmerica,
+  [europe.map.id]: europe,
   [meridia.map.id]: meridia,
 };
 
@@ -39,6 +41,11 @@ export const contentPackList: ContentPackInfo[] = [
     id: northAmerica.map.id,
     name: northAmerica.map.name,
     description: 'The real continent from Alaska to Panama: Rockies, Great Lakes and Mississippi, 10 countries, 8 major cities, 27 real regional goods.',
+  },
+  {
+    id: europe.map.id,
+    name: europe.map.name,
+    description: 'The real continent from Lisbon to Moscow and the North Cape to Istanbul: Alps, Rhine and Danube, 39 countries, 8 major cities, 28 real regional goods.',
   },
   {
     id: meridia.map.id,
