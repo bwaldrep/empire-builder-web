@@ -45,7 +45,11 @@ export interface Settings {
   lastSetup: SeatSetup[] | null;
   /** Last map (content pack id) chosen on the New Game screen; null = default map. */
   lastContentId: string | null;
+  /** Build mode route entry: 'auto' = tap start + destination (cheapest route), 'draw' = drag the route. */
+  buildRoute: BuildRoute;
 }
+
+export type BuildRoute = 'auto' | 'draw';
 
 export const DEFAULT_SETTINGS: Settings = {
   confirmBeforeCommit: true,
@@ -54,6 +58,7 @@ export const DEFAULT_SETTINGS: Settings = {
   aiSpeed: 'watch',
   lastSetup: null,
   lastContentId: null,
+  buildRoute: 'auto',
 };
 
 /** Per-action replay delay and per-milepost animation for AI turns. */

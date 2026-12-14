@@ -11,7 +11,9 @@ import { toast } from '../components/toasts.ts';
 import { h, mount } from '../dom.ts';
 import type { Child } from '../dom.ts';
 import { contractById, money, safe } from '../engine-helpers.ts';
-import type { MapScene } from '../map/draw.ts';
+import type { MapScene, RouteDraft } from '../map/draw.ts';
+import { canStartAt, dropLast, evaluateRoute, extendRoute, trimRoute } from '../map/draw-route.ts';
+import type { RouteEval } from '../map/draw-route.ts';
 import { mapModel } from '../map/geometry.ts';
 import { MapCanvas } from '../map/MapCanvas.ts';
 import type { WorldPoint } from '../map/MapCanvas.ts';
@@ -29,7 +31,8 @@ import { atlasView } from './atlas.ts';
 import type { Nav } from '../nav.ts';
 import { actionsPanel, cityStrip, contractsPanel, logPanel, trainPanel } from '../panels/panels.ts';
 import type { DemandRef, Mode } from '../panels/panels.ts';
-import { getSettings, onSettings } from '../settings.ts';
+import { getSettings, onSettings, updateSettings } from '../settings.ts';
+import type { BuildRoute } from '../../storage/index.ts';
 import { GameStore } from '../store.ts';
 import { gameOverCard, handOffCover } from './overlays.ts';
 import { rulesBody } from './rules.ts';
@@ -43,6 +46,17 @@ interface Pending {
   note: string;
   label: string;
   ferryId?: string;
+  /** Drawn with the finger (Draw route mode): offers "Undo last". */
+  drawn?: boolean;
+}
+
+/** A route being drawn with the finger. */
+interface Draft {
+  player: number;
+  state: GameState;
+  path: readonly MilepostId[];
+  ev: RouteEval;
+  finger: { x: number; y: number } | null;
 }
 
 const TABS: [Tab, string][] = [
@@ -66,6 +80,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
     mode: 'move' as Mode,
     buildStart: null as MilepostId | null,
     pending: null as Pending | null,
+    draft: null as Draft | null,
     selDemand: null as DemandRef | null,
     menu: false,
     rules: false,
@@ -140,6 +155,148 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       ui.pending = p;
       schedule();
     }
+  };
+
+  // ------------------------------------------------------------ draw your route
+  const routeMode = (): BuildRoute => (getSettings().buildRoute === 'draw' ? 'draw' : 'auto');
+  const setRouteMode = (r: BuildRoute) => {
+    ui.buildStart = null;
+    ui.pending = null;
+    updateSettings({ buildRoute: r });
+    schedule();
+  };
+  const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tick = () => {
+    if (typeof navigator.vibrate === 'function' && !reducedMotion()) {
+      try {
+        navigator.vibrate(5);
+      } catch {
+        /* not allowed (no user activation) */
+      }
+    }
+  };
+  const routeCtx = (dr: Pick<Draft, 'state' | 'player'>) => ({ content, state: dr.state, player: dr.player });
+
+  /** Scene layer for the route being drawn. */
+  const routeOf = (dr: Draft): RouteDraft => {
+    const { ev } = dr;
+    const left = Math.max(0, rules.buildBudgetPerTurn - dr.state.turn.spent - ev.cost);
+    const first = ev.segs.find((x) => x.status === 'over' || x.status === 'bad');
+    const tone = first ? (first.status === 'bad' ? 'bad' : 'over') : 'ok';
+    const note = !first
+      ? null
+      : first.status === 'bad'
+        ? (first.error ?? 'That track cannot be built.')
+        : /cash/i.test(first.error ?? '')
+          ? 'Not enough cash for the amber part'
+          : 'Over budget: the amber part will be trimmed';
+    return {
+      path: [...dr.path],
+      segs: ev.segs.map((x) => x.status),
+      color: dr.state.players[dr.player].color,
+      label: `${money(ev.cost)} · ${ev.newSegs} seg · ${money(left)} left`,
+      note,
+      tone,
+      finger: dr.finger,
+    };
+  };
+  let lastScene: MapScene | null = null;
+  /** Repaint just the map while drawing (no DOM work per finger move). */
+  const paintDraft = () => {
+    if (lastScene && ui.draft) map.setScene({ ...lastScene, route: routeOf(ui.draft) });
+  };
+
+  /** Show the Confirm/Cancel proposal for a drawn (already trimmed) path. */
+  const proposeDrawn = (path: MilepostId[], trimNote: string | null, ask: boolean) => {
+    const { state, cur, budgetLeft } = derive();
+    const chk = safe(() => checkBuildPath(content, state, cur, path), { ok: false as const, error: 'That route cannot be built' });
+    let p: Pending;
+    if (!chk.ok) p = { kind: 'build', path, ok: false, label: 'blocked', note: chk.error, drawn: true };
+    else {
+      const segs = chk.segments.length;
+      const main = `Build ${segs} segment${segs === 1 ? '' : 's'} for ${money(chk.cost)} · ${money(Math.max(0, budgetLeft - chk.cost))} left after`;
+      p = { kind: 'build', path, ok: true, label: money(chk.cost), note: trimNote ? `${trimNote} · ${main}` : main, drawn: true };
+    }
+    if (ask || trimNote) {
+      ui.pending = p;
+      schedule();
+    } else propose(p);
+  };
+
+  const finishDraft = () => {
+    const dr = ui.draft;
+    ui.draft = null;
+    if (!dr) return schedule();
+    const t = trimRoute(dr.ev);
+    if (t.path.length < 2) {
+      if (dr.path.length < 2) return schedule(); // a touch without a stroke
+      toast(
+        t.reason === 'bad'
+          ? (t.error ?? 'That track cannot be built')
+          : t.reason === 'over'
+            ? 'You cannot afford any of that route this turn'
+            : 'Nothing new to build: that is already your track',
+        t.reason ? 'error' : undefined,
+      );
+      return schedule();
+    }
+    const cost = evaluateRoute(routeCtx(dr), t.path).cost;
+    const trimNote = !t.trimmed
+      ? null
+      : t.reason === 'over'
+        ? `Trimmed to what you can afford: ${money(cost)}`
+        : `Trimmed where the route breaks a rule (${t.error ?? 'illegal'})`;
+    proposeDrawn(t.path, trimNote, false);
+  };
+
+  /** "Undo last" on a drawn proposal: drop the final segment (and any track that is already yours). */
+  const undoLast = () => {
+    const p = ui.pending;
+    if (!p || !p.drawn) return;
+    const { state, cur } = derive();
+    const t = trimRoute(evaluateRoute({ content, state, player: cur }, dropLast(p.path)));
+    if (t.path.length < 2) {
+      ui.pending = null;
+      return schedule();
+    }
+    proposeDrawn(t.path, null, true);
+  };
+
+  map.drawGesture = {
+    canStart: (id) => {
+      d = derive();
+      if (!d.canAct || d.effMode !== 'build' || routeMode() !== 'draw') return false;
+      return safe(() => canStartAt({ content, state: d.state, player: d.cur }, id), false);
+    },
+    start: (id) => {
+      d = derive();
+      ui.pending = null;
+      ui.buildStart = null;
+      const base = { player: d.cur, state: d.state };
+      ui.draft = { ...base, path: [id], ev: evaluateRoute(routeCtx(base), [id]), finger: null };
+      tick();
+      render();
+      paintDraft();
+    },
+    move: (id, x, y) => {
+      const dr = ui.draft;
+      if (!dr) return;
+      dr.finger = { x, y };
+      if (id != null) {
+        const next = extendRoute(content, dr.path, id);
+        if (next !== dr.path) {
+          if (next.length > dr.path.length) tick();
+          dr.path = next;
+          dr.ev = safe(() => evaluateRoute(routeCtx(dr), next, dr.ev), dr.ev);
+        }
+      }
+      paintDraft();
+    },
+    end: finishDraft,
+    cancel: () => {
+      ui.draft = null;
+      schedule();
+    },
   };
 
   const onTap = (id: MilepostId | null) => {
@@ -384,11 +541,15 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
         h('button', { class: 'btn btn-small', onclick: () => store.skipAi() }, 'Skip ›'),
       );
     }
+    if (canAct && ui.draft) {
+      return h('div', { class: 'ctx-bar ctx-hint' }, h('span', { class: 'ctx-text' }, 'Drawing: slide along the dots, back up to undo, lift to finish'));
+    }
     if (canAct && p) {
       return h(
         'div',
         { class: `ctx-bar${p.ok ? '' : ' ctx-bad'}` },
         h('span', { class: 'ctx-text' }, p.note),
+        p.drawn && p.path.length > 2 && h('button', { class: 'btn btn-small btn-ghost', onclick: undoLast, 'aria-label': 'Undo the last segment' }, 'Undo last'),
         h('button', { class: 'btn btn-small btn-ghost', onclick: () => ((ui.pending = null), schedule()) }, 'Cancel'),
         p.ok && h('button', { class: 'btn btn-small btn-primary', onclick: () => commit(p) }, 'Confirm'),
       );
@@ -406,10 +567,29 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       });
     }
     if (canAct && effMode === 'build') {
+      const route = routeMode();
+      const text =
+        route === 'draw' && ui.buildStart == null
+          ? 'Drag from your track or a capital'
+          : ui.buildStart == null
+            ? 'Build: tap a start milepost'
+            : 'Now tap a destination';
       return h(
         'div',
-        { class: 'ctx-bar ctx-hint' },
-        h('span', { class: 'ctx-text' }, `${ui.buildStart == null ? 'Build: tap a start milepost' : 'Now tap a destination'} · ${money(budgetLeft)} left`),
+        { class: 'ctx-bar ctx-hint ctx-build' },
+        h('span', { class: 'ctx-text' }, `${text} · ${money(budgetLeft)} left`),
+        h(
+          'div',
+          { class: 'seg seg-mini', role: 'radiogroup', 'aria-label': 'Route: Auto picks the cheapest route between two taps; Draw lets you drag your own' },
+          h('span', { class: 'seg-label', 'aria-hidden': 'true' }, 'Route'),
+          (['auto', 'draw'] as const).map((r) =>
+            h(
+              'button',
+              { class: route === r ? 'on' : '', role: 'radio', 'aria-checked': String(route === r), onclick: () => setRouteMode(r) },
+              r === 'auto' ? 'Auto' : 'Draw',
+            ),
+          ),
+        ),
         lock !== 'initial' && h('button', { class: 'btn btn-small btn-ghost', onclick: () => setMode('move') }, 'Move mode'),
       );
     }
@@ -590,6 +770,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
     if (turnKey !== ui.turnKey) {
       ui.turnKey = turnKey;
       ui.pending = null;
+      ui.draft = null;
       ui.buildStart = null;
       ui.mode = 'move';
       ui.selDemand = null;
@@ -668,6 +849,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       state,
       selected: effMode === 'build' && canAct ? ui.buildStart : p?.kind === 'place' ? p.path[0] : null,
       preview: p && canAct ? { kind: p.kind, path: p.path, label: p.label, ok: p.ok } : null,
+      route: ui.draft && canAct ? routeOf(ui.draft) : null,
       reach: reach ? new Set(reach.keys()) : null,
       reachColor: me.color,
       targetCities: selDem ? [selDem.cityId] : [],
@@ -676,6 +858,7 @@ export function gameScreen(root: HTMLElement, nav: Nav, content: GameContent, sa
       events: activeAreas(state),
     };
     renderChips(state);
+    lastScene = { ...scene, route: null };
     map.setScene(scene);
     renderOverlays();
   };

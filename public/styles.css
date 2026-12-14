@@ -736,6 +736,38 @@ code {
 .ctx-bad .ctx-text {
   color: #ffb4b4;
 }
+/* build bar: Route Auto | Draw toggle */
+.ctx-build {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.ctx-build .ctx-text {
+  flex-basis: 100%;
+}
+.ctx-build .btn {
+  margin-left: auto;
+}
+.seg-mini {
+  align-items: center;
+  border-radius: 10px;
+}
+.seg-mini .seg-label {
+  padding: 0 8px 0 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--chalk-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  border-right: 2px solid var(--line);
+}
+.seg-mini button {
+  min-height: 36px;
+  padding: 4px 14px;
+  font-size: 0.9rem;
+}
 .city-strip {
   flex-wrap: wrap;
 }

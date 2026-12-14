@@ -28,6 +28,25 @@ export interface MapPreview {
   ok: boolean;
 }
 
+/** Segment status of a route being drawn (see draw-route.ts). */
+export type RouteSegStatus = 'ok' | 'free' | 'over' | 'bad';
+
+/** A route being drawn with the finger ("Draw" build mode). */
+export interface RouteDraft {
+  path: MilepostId[];
+  /** One per segment (path[i] -> path[i+1]). */
+  segs: RouteSegStatus[];
+  /** Player colour for buildable segments. */
+  color: string;
+  /** Running total, e.g. "ƒ7M · 5 seg · ƒ13M left". */
+  label: string;
+  /** Second bubble line (the first problem), if any. */
+  note: string | null;
+  tone: 'ok' | 'over' | 'bad';
+  /** Finger position (CSS px); the bubble floats above it. Null: above the path's end. */
+  finger: { x: number; y: number } | null;
+}
+
 export interface TrainAnim {
   player: number;
   path: MilepostId[];
@@ -39,6 +58,8 @@ export interface MapScene {
   state: GameState;
   selected: MilepostId | null;
   preview: MapPreview | null;
+  /** Route being drawn with the finger (Draw build mode). */
+  route?: RouteDraft | null;
   reach: ReadonlySet<MilepostId> | null;
   reachColor: string;
   targetCities: string[];
@@ -178,6 +199,90 @@ function bubble(ctx: CanvasRenderingContext2D, x: number, y: number, text: strin
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x, by + h / 2 + 0.5);
+}
+
+const ROUTE_TONE = {
+  over: '#ffb347',
+  bad: '#ff6b6b',
+} as const;
+
+/** Drawn route in world space: dark casing, then each segment coloured by status, dots on mileposts. */
+function drawRouteWorld(ctx: CanvasRenderingContext2D, m: MapModel, r: RouteDraft, tw: number, px: number) {
+  const { path, segs } = r;
+  const w = Math.max(4 * px, tw * 0.9);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (path.length > 1) {
+    ctx.strokeStyle = 'rgba(12,18,20,0.85)';
+    ctx.lineWidth = w + 3.5 * px;
+    ctx.beginPath();
+    path.forEach((id, i) => (i ? ctx.lineTo(m.xs[id], m.ys[id]) : ctx.moveTo(m.xs[id], m.ys[id])));
+    ctx.stroke();
+  }
+  for (let i = 0; i + 1 < path.length; i++) {
+    const st = segs[i] ?? 'bad';
+    const a = path[i];
+    const b = path[i + 1];
+    ctx.strokeStyle = st === 'ok' || st === 'free' ? r.color : ROUTE_TONE[st];
+    ctx.globalAlpha = st === 'free' ? 0.5 : 1;
+    ctx.lineWidth = st === 'free' ? w * 0.6 : w;
+    ctx.setLineDash(st === 'over' || st === 'bad' ? [S * 0.32, S * 0.22] : []);
+    ctx.beginPath();
+    ctx.moveTo(m.xs[a], m.ys[a]);
+    ctx.lineTo(m.xs[b], m.ys[b]);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+  // milepost dots (status of the segment entering them), start ring and head ring
+  const dot = Math.max(2.2 * px, S * 0.17);
+  path.forEach((id, i) => {
+    const st = i === 0 ? 'ok' : (segs[i - 1] ?? 'bad');
+    ctx.fillStyle = st === 'over' || st === 'bad' ? ROUTE_TONE[st] : '#fbf7ea';
+    ctx.strokeStyle = 'rgba(12,18,20,0.9)';
+    ctx.lineWidth = 1.2 * px;
+    ctx.beginPath();
+    ctx.arc(m.xs[id], m.ys[id], i === 0 || i === path.length - 1 ? dot * 1.6 : dot, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+}
+
+/** Running-total bubble, floating above the thumb (or above the path end). */
+function routeBubble(ctx: CanvasRenderingContext2D, r: RouteDraft, at: { x: number; y: number }, finger: boolean, cssW: number) {
+  const lines = r.note ? [r.label, r.note] : [r.label];
+  ctx.font = '700 15px system-ui, sans-serif';
+  const w0 = ctx.measureText(r.label).width;
+  ctx.font = '600 12.5px system-ui, sans-serif';
+  const w1 = r.note ? ctx.measureText(r.note).width : 0;
+  const w = Math.min(cssW - 12, Math.max(w0, w1) + 22);
+  const h = lines.length === 2 ? 46 : 30;
+  // well clear of the thumb: a finger covers ~40px around the touch point
+  const lift = finger ? 74 : 18;
+  const bx = Math.round(Math.max(6, Math.min(cssW - 6 - w, at.x - w / 2)));
+  const by = Math.round(Math.max(6, at.y - lift - h));
+  ctx.fillStyle = r.tone === 'ok' ? '#fbf7ea' : r.tone === 'over' ? '#ffe2b8' : '#ffd6d6';
+  ctx.strokeStyle = '#1d2622';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, w, h, 10);
+  ctx.fill();
+  ctx.stroke();
+  if (r.tone !== 'ok') {
+    ctx.fillStyle = r.tone === 'over' ? '#c46a00' : '#c62828';
+    ctx.fillRect(bx + 1, by + 6, 4, h - 12);
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#1d2622';
+  ctx.font = '700 15px system-ui, sans-serif';
+  const cx = bx + w / 2;
+  ctx.fillText(r.label, cx, by + (lines.length === 2 ? 15 : h / 2 + 0.5), w - 14);
+  if (r.note) {
+    ctx.font = '600 12.5px system-ui, sans-serif';
+    ctx.fillStyle = r.tone === 'over' ? '#7a4100' : '#8e1b1b';
+    ctx.fillText(r.note, cx, by + 33, w - 14);
+  }
 }
 
 function trainPoint(m: MapModel, scene: MapScene, player: number, now: number): [number, number] | null {
@@ -533,6 +638,8 @@ export function drawMap(
     ctx.setLineDash([]);
   }
 
+  if (scene.route && scene.route.path.length) drawRouteWorld(ctx, m, scene.route, tw, px);
+
   // ---------------------------------------------------- screen-space overlay
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const sx = (id: number) => m.xs[id] * scale + tx;
@@ -675,6 +782,11 @@ export function drawMap(
   if (pv && pv.label) {
     const end = pv.path[pv.path.length - 1];
     bubble(ctx, sx(end), sy(end), pv.label, pv.ok);
+  }
+  if (scene.route && scene.route.path.length) {
+    const r = scene.route;
+    const end = r.path[r.path.length - 1];
+    routeBubble(ctx, r, r.finger ?? { x: sx(end), y: sy(end) }, !!r.finger, cssW);
   }
 
   return animating || flashing;

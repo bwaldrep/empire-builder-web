@@ -39,6 +39,25 @@ export interface FitOptions {
   ms?: number;
 }
 
+/**
+ * One-finger route drawing (Draw build mode). When `canStart` accepts the
+ * milepost under a finger, dragging that finger draws instead of panning;
+ * a drag starting elsewhere still pans, and two fingers always pan/zoom.
+ */
+export interface DrawGesture {
+  canStart(id: MilepostId): boolean;
+  start(id: MilepostId): void;
+  /** Milepost under the finger (null between dots) and the finger's CSS px position. */
+  move(id: MilepostId | null, x: number, y: number): void;
+  /** Finger lifted (also when a pinch interrupted the stroke). */
+  end(): void;
+  /** Gesture aborted (pointercancel, long-press). */
+  cancel(): void;
+}
+
+/** Finger-to-milepost radius while drawing (world units): a dead zone between dots keeps it steady. */
+const DRAW_SNAP = S * 0.42;
+
 interface Pt {
   x: number;
   y: number;
@@ -49,6 +68,8 @@ export class MapCanvas {
   onTap: (milepost: MilepostId | null, at: WorldPoint) => void = () => undefined;
   /** Long-press (single finger, no drag). Suppresses the tap that would follow. */
   onLongPress: ((at: WorldPoint) => void) | null = null;
+  /** Route drawing hook (null: one-finger drags always pan). */
+  drawGesture: DrawGesture | null = null;
 
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -78,6 +99,8 @@ export class MapCanvas {
   private lastMove: { x: number; y: number; t: number; vx: number; vy: number } | null = null;
   private lastTap: { x: number; y: number; t: number } | null = null;
   private flashes: EventFlash[] = [];
+  /** candidate: finger went down on a drawable start; active: drawing; held: a pinch interrupted it. */
+  private drawing: { phase: 'candidate' | 'active' | 'held'; start: MilepostId } | null = null;
   private insetTop = 0;
 
   constructor(content: GameContent) {
@@ -340,15 +363,24 @@ export class MapCanvas {
       this.multi = false;
       this.longPressed = false;
       this.lastMove = { ...p, t: performance.now(), vx: 0, vy: 0 };
+      this.drawing = null;
+      if (this.drawGesture) {
+        const w = this.worldOf(p);
+        const id = nearestMilepost(this.model, w.wx, w.wy, HIT_PX / this.cam.scale);
+        if (id != null && this.drawGesture.canStart(id)) this.drawing = { phase: 'candidate', start: id };
+      }
       if (this.onLongPress) {
         this.pressTimer = window.setTimeout(() => {
           if (this.dragged || this.multi || this.pointers.size !== 1) return;
+          this.drawing = null;
           this.longPressed = true;
           this.lastTap = null;
           this.onLongPress?.(this.worldOf(p));
         }, LONG_PRESS_MS);
       }
     } else if (this.pointers.size === 2) {
+      if (this.drawing?.phase === 'active') this.drawing.phase = 'held';
+      else if (this.drawing?.phase === 'candidate') this.drawing = null;
       this.multi = true;
       this.autoFit = false;
       this.startPinch();
@@ -366,8 +398,17 @@ export class MapCanvas {
         if (!this.dragged) clearTimeout(this.pressTimer);
         this.dragged = true;
         this.autoFit = false;
+        if (this.drawing?.phase === 'candidate') {
+          this.drawing.phase = 'active';
+          this.drawGesture?.start(this.drawing.start);
+        }
       }
       if (!this.dragged) return;
+      if (this.drawing?.phase === 'active') {
+        const w = this.worldOf(p);
+        this.drawGesture?.move(nearestMilepost(this.model, w.wx, w.wy, DRAW_SNAP), p.x, p.y);
+        return;
+      }
       cam.tx += p.x - prev.x;
       cam.ty += p.y - prev.y;
       this.clamp();
@@ -400,6 +441,16 @@ export class MapCanvas {
     const p = this.pointers.get(e.pointerId) ?? this.local(e);
     this.pointers.delete(e.pointerId);
     clearTimeout(this.pressTimer);
+    const dr = this.drawing;
+    if (dr && dr.phase !== 'candidate' && this.pointers.size === 0) {
+      this.drawing = null;
+      this.pinch = null;
+      this.longPressed = false;
+      if (e.type === 'pointercancel') this.drawGesture?.cancel();
+      else this.drawGesture?.end();
+      return;
+    }
+    if (dr?.phase === 'candidate' && this.pointers.size === 0) this.drawing = null;
     if (this.longPressed && this.pointers.size === 0) {
       this.longPressed = false;
       this.pinch = null;
